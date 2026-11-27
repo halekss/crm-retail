@@ -4,7 +4,7 @@ const arrondi = (n) => Math.round(Number(n || 0) * 100) / 100;
 const echapper = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const montant = (n) => arrondi(n).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ").replace("-", "−");
 const nombre = (n) => String(arrondi(n)).replace(".", ",");
-const champDe = (collection) => ({ devis: "id_devis", factures: "id_facture", achats: "id_achat" })[collection];
+const champDe = (collection) => ({ devis: "id_devis", factures: "id_facture", achats: "id_achat", commandes_fournisseurs: "id_commande" })[collection];
 
 /** Lignes d'un devis, d'une facture ou d'un achat, dans l'ordre. */
 function de(app, collection, id) {
@@ -42,6 +42,7 @@ function recalculerParent(app, l) {
   if (l.getString("id_devis")) recalculer(app, "devis", l.getString("id_devis"));
   if (l.getString("id_facture")) recalculer(app, "factures", l.getString("id_facture"));
   if (l.getString("id_achat")) recalculer(app, "achats", l.getString("id_achat"));
+  if (l.getString("id_commande")) recalculer(app, "commandes_fournisseurs", l.getString("id_commande"));
 }
 
 /** Ajoute une ligne à une facture. */
@@ -134,7 +135,11 @@ function verifier(app, l) {
   const d = l.getString("id_devis");
   const f = l.getString("id_facture");
   const a = l.getString("id_achat");
-  if ([d, f, a].filter(Boolean).length !== 1) throw new BadRequestError("Une ligne appartient à un seul devis, facture ou achat.");
+  const c = l.getString("id_commande");
+  if ([d, f, a, c].filter(Boolean).length !== 1) throw new BadRequestError("Une ligne appartient à un seul devis, facture, achat ou commande.");
+  if (c && app.findRecordById("commandes_fournisseurs", c).getString("statut") !== "Brouillon") {
+    throw new BadRequestError("Cette commande est passée : ses articles ne se modifient plus (réception par le bouton « Réceptionner »).");
+  }
   if (a && app.findRecordById("achats", a).getFloat("montant_regle") > 0) {
     throw new BadRequestError("Cet achat a déjà des paiements : supprimez-les avant de changer ses lignes.");
   }

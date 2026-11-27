@@ -52,7 +52,7 @@ www.{$DOMAINE} {
 	# pbc_3142635823 pour _superusers ne passe pas). Tout le reste de /api renvoie 404.
 	# Admin : ni mot de passe oublié (sinon la boîte mail seule suffirait, le code y arrive aussi) ni prolongation
 	# du jeton de 2 h. Un mot de passe admin perdu se change dans la console PocketBase, par le tunnel SSH.
-	@api_app path_regexp ^/api/(collections/(comptes_clients|comptes_admin|clients|contacts|echanges|devis|missions|prestations|lignes|factures|paiements|achats|fournisseurs|categories|taux_urssaf|evenements|emetteur|journal)/(records|records/[a-z0-9]{15})|collections/comptes_clients/(auth-with-password|request-password-reset|confirm-password-reset)|collections/comptes_admin/(auth-with-password|auth-with-otp|request-otp)|files/token|files/[a-z_]+/[a-z0-9]{15}/[^/]+|admin/.+|interne/(devis|factures)/[a-z0-9]{15}/pdf|public/.+|health)$
+	@api_app path_regexp ^/api/(collections/(comptes_clients|comptes_admin|clients|contacts|echanges|devis|missions|prestations|lignes|factures|paiements|achats|fournisseurs|commandes_fournisseurs|categories|taux_urssaf|evenements|emetteur|journal)/(records|records/[a-z0-9]{15})|collections/comptes_clients/(auth-with-password|request-password-reset|confirm-password-reset)|collections/comptes_admin/(auth-with-password|auth-with-otp|request-otp)|files/token|files/[a-z_]+/[a-z0-9]{15}/[^/]+|admin/.+|interne/(devis|factures|commandes_fournisseurs)/[a-z0-9]{15}/pdf|public/.+|health)$
 	handle @api_app {
 		request_body {
 			max_size 12MB
