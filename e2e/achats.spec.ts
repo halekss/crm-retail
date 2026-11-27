@@ -24,7 +24,7 @@ test("achats : liste et fiche", async ({ page }) => {
     await page.getByRole("heading", { name: "Tableau de bord" }).waitFor();
 
     const menu = page.getByRole("navigation", { name: "Admin" });
-    for (const [lien, titre] of [["Fournisseurs", "Fournisseurs"], ["Catégories", "Catégories"], ["Taux URSSAF", "Taux URSSAF"], ["Achats", "Achats"]]) {
+    for (const [lien, titre] of [["Fournisseurs", "Fournisseurs"], ["Catégories", "Catégories"], ["Taux URSSAF", "Taux URSSAF"], ["Factures fournisseurs", "Factures fournisseurs"]]) {
       await menu.getByRole("link", { name: lien, exact: true }).click();
       await expect(page.getByRole("heading", { level: 1, name: titre })).toBeVisible();
     }

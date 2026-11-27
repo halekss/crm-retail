@@ -15,6 +15,7 @@ const montant = (l: Enr) => arrondi(Number(l.quantite) * Number(l.prix_unitaire_
 
 /** Pourquoi le parent est figé (le serveur refuse alors toute modification de ligne), ou null. */
 function motifFige(parent: string, r: Enr): string | null {
+  if (parent === "achats") return Number(r.montant_regle) > 0 ? "Cet achat a déjà des paiements : supprimez-les avant de changer ses lignes." : null;
   if (parent === "devis") return r.statut_validation === "Validé" ? "Le devis est validé : ses lignes ne peuvent plus être modifiées." : null;
   return r.statut !== "Brouillon" || r.numero_facture > 0 ? "La facture est envoyée ou numérotée : ses lignes ne peuvent plus être modifiées." : null;
 }
@@ -56,9 +57,9 @@ function LigneEditable({ l, i, n, agir, deplacer }: { l: Enr; i: number; n: numb
   );
 }
 
-export function EditeurLignes({ parent, r, recharger }: { parent: "devis" | "factures"; r: Enr; recharger: () => void }) {
+export function EditeurLignes({ parent, r, recharger }: { parent: "devis" | "factures" | "achats"; r: Enr; recharger: () => void }) {
   const qc = useQueryClient();
-  const champParent = parent === "devis" ? "id_devis" : "id_facture";
+  const champParent = { devis: "id_devis", factures: "id_facture", achats: "id_achat" }[parent];
   const cle = ["lignes", parent, r.id];
   const q = useQuery({ queryKey: cle, queryFn: () => pb.collection("lignes").getFullList({ filter: `${champParent} = "${r.id}"`, sort: "ordre,created" }) });
   const emetteur = useQuery({ queryKey: ["emetteur"], staleTime: 60_000, queryFn: () => pb.collection("emetteur").getFullList({ perPage: 1 }) });
