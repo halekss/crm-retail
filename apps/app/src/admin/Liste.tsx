@@ -147,7 +147,7 @@ export function Liste({ def, slug, actions }: { def: Definition; slug: string; a
                     return (
                       <td key={c.cle} className={cn("h-11 px-2.5", c.type === "euros" && "chiffres text-right whitespace-nowrap", c.type === "date" && "chiffres whitespace-nowrap text-texte-2", i > 1 && c.type !== "badge" && c.type !== "euros" && c.type !== "date" && "text-texte-2")}>
                         {i === 0 || i === 1
-                          ? <Link to={`/admin/${slug}/${r.id}`} className="text-texte no-underline underline-offset-4 hover:underline">{contenu || (i === 0 && def.titreFiche?.(r)) || "Sans titre"}</Link>
+                          ? <Link to={`/admin/${slug}/${r.id}`} className="text-texte no-underline underline-offset-4 hover:underline">{contenu || (i === 0 ? def.titreFiche?.(r) || "Sans titre" : <span className="text-texte-3">—</span>)}</Link>
                           : contenu}
                       </td>
                     );
