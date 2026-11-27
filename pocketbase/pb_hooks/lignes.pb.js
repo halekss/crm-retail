@@ -1,5 +1,5 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Lignes de devis et de facture : montant de la ligne et totaux du parent recalculés à chaque changement,
+// Lignes de devis, de facture et d'achat : montant de la ligne et totaux du parent recalculés à chaque changement,
 // lignes figées quand le devis est validé ou la facture envoyée (superutilisateur exempté).
 
 onRecordCreateRequest((e) => {
@@ -11,8 +11,8 @@ onRecordUpdateRequest((e) => {
     const l = require(`${__hooks}/lignes.js`);
     const avant = e.record.original();
     l.verifier(e.app, avant);
-    if (avant.getString("id_devis") !== e.record.getString("id_devis") || avant.getString("id_facture") !== e.record.getString("id_facture")) {
-      throw new BadRequestError("Une ligne ne change pas de devis ou de facture : supprimez-la et recréez-la.");
+    if (avant.getString("id_devis") !== e.record.getString("id_devis") || avant.getString("id_facture") !== e.record.getString("id_facture") || avant.getString("id_achat") !== e.record.getString("id_achat")) {
+      throw new BadRequestError("Une ligne ne change pas de document : supprimez-la et recréez-la.");
     }
   }
   e.next();

@@ -1,12 +1,12 @@
-// Lignes de devis et de facture : totaux, recopie, rendu PDF. Chargé avec require(`${__hooks}/lignes.js`).
+// Lignes de devis, de facture et d'achat : totaux, recopie, rendu PDF. Chargé avec require(`${__hooks}/lignes.js`).
 
 const arrondi = (n) => Math.round(Number(n || 0) * 100) / 100;
 const echapper = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const montant = (n) => arrondi(n).toFixed(2).replace(".", ",").replace(/\B(?=(\d{3})+(?!\d))/g, " ").replace("-", "−");
 const nombre = (n) => String(arrondi(n)).replace(".", ",");
-const champDe = (collection) => (collection === "devis" ? "id_devis" : "id_facture");
+const champDe = (collection) => ({ devis: "id_devis", factures: "id_facture", achats: "id_achat" })[collection];
 
-/** Lignes d'un devis ou d'une facture, dans l'ordre. */
+/** Lignes d'un devis, d'une facture ou d'un achat, dans l'ordre. */
 function de(app, collection, id) {
   return app.findRecordsByFilter("lignes", `${champDe(collection)} = {:id}`, "ordre,created", 0, 0, { id });
 }
@@ -41,6 +41,7 @@ function recalculer(app, collection, id) {
 function recalculerParent(app, l) {
   if (l.getString("id_devis")) recalculer(app, "devis", l.getString("id_devis"));
   if (l.getString("id_facture")) recalculer(app, "factures", l.getString("id_facture"));
+  if (l.getString("id_achat")) recalculer(app, "achats", l.getString("id_achat"));
 }
 
 /** Ajoute une ligne à une facture. */
@@ -128,11 +129,15 @@ function rendu(app, collection, id) {
   return { tableau, tva };
 }
 
-/** Une ligne ne se touche plus quand son devis est validé ou sa facture figée. Lève une erreur sinon. */
+/** Une ligne ne se touche plus quand son devis est validé, sa facture figée ou son achat déjà payé (même en partie). */
 function verifier(app, l) {
   const d = l.getString("id_devis");
   const f = l.getString("id_facture");
-  if (!!d === !!f) throw new BadRequestError("Une ligne appartient soit à un devis, soit à une facture.");
+  const a = l.getString("id_achat");
+  if ([d, f, a].filter(Boolean).length !== 1) throw new BadRequestError("Une ligne appartient à un seul devis, facture ou achat.");
+  if (a && app.findRecordById("achats", a).getFloat("montant_regle") > 0) {
+    throw new BadRequestError("Cet achat a déjà des paiements : supprimez-les avant de changer ses lignes.");
+  }
   if (d && app.findRecordById("devis", d).getString("statut_validation") === "Validé") {
     throw new BadRequestError("Ce devis est signé et validé : ses lignes ne se modifient plus.");
   }
