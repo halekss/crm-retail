@@ -11,7 +11,7 @@ onRecordUpdateRequest((e) => {
     const l = require(`${__hooks}/lignes.js`);
     const avant = e.record.original();
     l.verifier(e.app, avant);
-    if (avant.getString("id_devis") !== e.record.getString("id_devis") || avant.getString("id_facture") !== e.record.getString("id_facture") || avant.getString("id_achat") !== e.record.getString("id_achat")) {
+    if (avant.getString("id_devis") !== e.record.getString("id_devis") || avant.getString("id_facture") !== e.record.getString("id_facture") || avant.getString("id_achat") !== e.record.getString("id_achat") || avant.getString("id_commande") !== e.record.getString("id_commande")) {
       throw new BadRequestError("Une ligne ne change pas de document : supprimez-la et recréez-la.");
     }
   }

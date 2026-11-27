@@ -85,4 +85,15 @@ function relance(app, f, contact, pdf, niveau) {
   });
 }
 
-module.exports = { envoyer, devis, facture, relance };
+/** Bon de commande au fournisseur, PDF joint. */
+function commande(app, c, fournisseur, pdf) {
+  const ref = c.getString("reference");
+  const livraison = c.getString("date_livraison_prevue") ? `Livraison souhaitée le ${date(c.getString("date_livraison_prevue"))}.` : "";
+  envoyer(app, {
+    a: fournisseur.getString("email"), objet: `Bon de commande ${ref}`, pdf, nomPdf: `Commande-${ref}.pdf`,
+    lignes: ["Bonjour,", "", `Veuillez trouver ci-joint notre bon de commande ${ref}, d'un montant de ${euros(c.getFloat("montant_ttc"))} TTC.`, ...(livraison ? ["", livraison] : []), "",
+      "Merci de rappeler cette référence sur le bon de livraison et sur la facture.", "", "Bien cordialement,", ...signature(app)],
+  });
+}
+
+module.exports = { envoyer, devis, facture, relance, commande };

@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Link, NavLink, Navigate, Outlet, Route, Routes } from "react-router";
+import { Link, NavLink, Navigate, useNavigate, Outlet, Route, Routes } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, BookOpen, BellRing, Building2, CalendarClock, CalendarDays, ChartColumnBig, CircleCheck, FileCheck2, FileText, Gauge, IdCard, Inbox, KanbanSquare, Landmark, Layers, Link2, ListChecks, LogOut, Menu, MessagesSquare, Package, Percent, Radar, Receipt, ScrollText, Send, ShoppingCart, Trash2, Truck, Undo2, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
+import { BarChart3, BookOpen, BellRing, Building2, CalendarClock, CalendarDays, ChartColumnBig, CircleCheck, ClipboardList, FileCheck2, FileText, Gauge, IdCard, Inbox, KanbanSquare, Landmark, Layers, Link2, ListChecks, LogOut, Menu, MessagesSquare, Package, PackageCheck, Percent, Radar, Receipt, ScrollText, Send, ShoppingCart, Trash2, Truck, Undo2, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Logo, cn, formatDateCourte, formatEuros, toast } from "@crm/ui";
 import { Garde } from "../composants/Garde";
 import { ConnexionAdmin } from "../pages/admin/Connexion";
@@ -27,7 +27,8 @@ const MENU: { groupe: string; entrees: [string, string, LucideIcon][] }[] = [
   { groupe: "Pilotage", entrees: [["", "Tableau de bord", Gauge], ["mission-control", "Mission control", Radar], ["agenda", "Agenda", CalendarDays], ["taches", "Tâches", ListChecks], ["relances", "Relances", CalendarClock], ["leads", "Leads à traiter", Inbox], ["rattachements", "Rattachements", Link2]] },
   { groupe: "Clients", entrees: [["pipeline", "Pipeline clients", KanbanSquare], ["clients", "Clients", Building2], ["contacts", "Contacts", UserRound], ["echanges", "Échanges", MessagesSquare]] },
   { groupe: "Ventes", entrees: [["devis", "Devis", FileText], ["factures", "Factures", Receipt], ["missions", "Missions", Layers], ["prestations", "Catalogue", Package]] },
-  { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["categories", "Catégories", BarChart3], ["taux_urssaf", "Taux URSSAF", Percent]] },
+  { groupe: "Achats", entrees: [["commandes_fournisseurs", "Commandes", ClipboardList], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["categories", "Catégories", BarChart3]] },
+  { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["taux_urssaf", "Taux URSSAF", Percent]] },
   { groupe: "Réglages", entrees: [["comptes", "Comptes clients", UsersRound], ["emetteur", "Émetteur", IdCard], ["journal", "Journal", ScrollText]] },
 ];
 
@@ -242,6 +243,77 @@ function Relancer({ r, action }: { r: Record<string, any>; action: (chemin: stri
   );
 }
 
+/** Commande fournisseur : commander (avec ou sans envoi), réceptionner, facturer, annuler. */
+function ActionsCommande({ r, recharger }: { r: Record<string, any>; recharger: () => void }) {
+  const qc = useQueryClient();
+  const nav = useNavigate();
+  const lignes = useQuery({ queryKey: ["lignes", "commandes_fournisseurs", r.id], queryFn: () => pb.collection("lignes").getFullList({ filter: `id_commande = "${r.id}"`, sort: "ordre,created" }) });
+  const [recu, setRecu] = useState<Record<string, string>>({});
+  const agir = async (chemin: string, body: object, succes: (rep: any) => string) => {
+    try {
+      const rep = await pb.send(`/api/admin/commandes_fournisseurs/${r.id}/${chemin}`, { method: "POST", body });
+      toast.success(succes(rep));
+      await qc.invalidateQueries({ queryKey: ["lignes"] });
+      if (chemin === "facturer") nav(`/admin/achats/${rep.id_achat}`); else recharger();
+    } catch (e) { toast.error(messageErreur(e)); }
+  };
+  const apercu = async () => {
+    try {
+      const rep = await fetch(`/api/interne/commandes_fournisseurs/${r.id}/pdf`, { method: "POST", headers: { Authorization: pb.authStore.token } });
+      if (!rep.ok) throw new Error();
+      window.open(URL.createObjectURL(await rep.blob()), "_blank", "noopener");
+    } catch { toast.error("L’aperçu du bon de commande n’a pas pu être généré."); }
+  };
+  const commander = (envoyer: boolean) => agir("commander", { envoyer }, (rep) => `Commande ${rep.reference} passée${envoyer ? " et envoyée au fournisseur" : ""}.`);
+  const facturer = <Bouton onClick={() => confirm("Créer la facture fournisseur avec les articles de cette commande ?") && agir("facturer", {}, () => "Facture fournisseur créée.")}><ShoppingCart aria-hidden="true" /> Créer la facture fournisseur</Bouton>;
+  const annuler = <Bouton ton="danger" onClick={() => confirm("Annuler cette commande ?") && agir("annuler", {}, () => "Commande annulée.")}><Undo2 aria-hidden="true" /> Annuler la commande</Bouton>;
+
+  if (r.statut === "Brouillon") return (
+    <div className="flex flex-wrap items-center gap-3 rounded-md border border-citron/40 bg-citron/[.06] px-4 py-3">
+      <p className="mr-auto">Ajoutez les articles, puis passez la commande : elle reçoit sa référence et son bon de commande en PDF.</p>
+      <Bouton onClick={apercu}><FileText aria-hidden="true" /> Aperçu PDF</Bouton>
+      <Bouton onClick={() => confirm("Passer la commande et envoyer le bon de commande au fournisseur ?") && commander(true)} ton="plein"><Send aria-hidden="true" /> Commander et envoyer au fournisseur</Bouton>
+      <Bouton onClick={() => commander(false)}>Commander sans envoyer</Bouton>
+    </div>
+  );
+  if (r.statut === "Facturée") return r.id_achat ? <Link to={`/admin/achats/${r.id_achat}`} className="text-citron">Voir la facture fournisseur</Link> : null;
+  if (r.statut === "Annulée") return <p className="text-sm text-texte-3">Commande annulée.</p>;
+  const enCours = r.statut !== "Reçue";
+  const items = lignes.data ?? [];
+  const quantites = () => Object.fromEntries(items.map((l) => [l.id, Number(recu[l.id] ?? l.quantite) || 0]));
+  return (
+    <div className="flex flex-col gap-4">
+      {enCours && (
+        <section aria-labelledby="titre-reception" className="rounded-md border border-filet px-4 py-3.5">
+          <h2 id="titre-reception" className="text-xs font-medium tracking-[1px] text-texte-2 uppercase">Réception</h2>
+          {items.length === 0 ? <p className="mt-2 text-sm text-texte-3">Aucun article.</p> : (
+            <div className="mt-3 overflow-x-auto">
+              <table className="w-full border-collapse text-sm">
+                <thead><tr className="text-left text-[13px] font-medium text-texte-2">
+                  <th scope="col" className="p-1.5">Désignation</th><th scope="col" className="p-1.5 text-right max-sm:hidden">Commandé</th><th scope="col" className="p-1.5 text-right max-sm:hidden">Déjà reçu</th><th scope="col" className="p-1.5 text-right">Reçu au total</th>
+                </tr></thead>
+                <tbody>{items.map((l) => (
+                  <tr key={l.id} className="border-t border-filet align-middle">
+                    <td className="whitespace-pre-line p-1.5">{l.designation}<span className="mt-0.5 block text-xs text-texte-3 sm:hidden">Commandé {l.quantite} · déjà reçu {Number(l.quantite_recue) || 0}</span></td>
+                    <td className="chiffres p-1.5 text-right max-sm:hidden">{l.quantite}</td>
+                    <td className="chiffres p-1.5 text-right max-sm:hidden">{Number(l.quantite_recue) || 0}</td>
+                    <td className="p-1.5 text-right"><Input type="number" min={0} step="any" aria-label={`Reçu au total : ${l.designation}`} value={recu[l.id] ?? String(l.quantite)} onChange={(e) => setRecu({ ...recu, [l.id]: e.target.value })} className={cn(CHAMP, "chiffres ml-auto w-24 text-right")} /></td>
+                  </tr>
+                ))}</tbody>
+              </table>
+            </div>
+          )}
+          <div className="mt-4 flex flex-wrap gap-3">
+            <Bouton disabled={items.length === 0} onClick={() => agir("recevoir", { quantites: quantites() }, () => "Réception enregistrée.")}><PackageCheck aria-hidden="true" /> Enregistrer la réception</Bouton>
+            <Bouton disabled={items.length === 0} onClick={() => agir("recevoir", { tout: true }, () => "Réception enregistrée.")}>Tout reçu</Bouton>
+          </div>
+        </section>
+      )}
+      <div className="flex flex-wrap gap-3">{facturer}{annuler}</div>
+    </div>
+  );
+}
+
 function EffacerContact({ r }: { r: Record<string, any> }) {
   const [ouvert, setOuvert] = useState(false);
   const [saisie, setSaisie] = useState("");
@@ -279,6 +351,7 @@ const EXTRAS: Record<string, (r: Record<string, any>, recharger: () => void) => 
   devis: (r, recharger) => <><EditeurLignes parent="devis" r={r} recharger={recharger} /><EnvoyerDevis r={r} recharger={recharger} /><FacturerDevis r={r} /></>,
   factures: (r, recharger) => <><EditeurLignes parent="factures" r={r} recharger={recharger} /><ActionsFacture r={r} recharger={recharger} /></>,
   achats: (r, recharger) => <><EditeurLignes parent="achats" r={r} recharger={recharger} /><PaiementsAchat r={r} recharger={recharger} /></>,
+  commandes_fournisseurs: (r, recharger) => <><EditeurLignes parent="commandes_fournisseurs" r={r} recharger={recharger} /><ActionsCommande r={r} recharger={recharger} /></>,
   contacts: (r) => <EffacerContact r={r} />,
   leads: (r) => <EffacerContact r={r} />,
 };

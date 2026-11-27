@@ -5,6 +5,8 @@ export type Champ = {
   nom: string;
   label: string;
   type: "texte" | "long" | "email" | "nombre" | "euros" | "date" | "case" | "choix" | "choix-multiple" | "date-heure" | "lien" | "fichier" | "lecture";
+  /** Champ en lecture : affichage en euros. */
+  format?: "euros";
   options?: string[];
   lien?: { collection: string; libelle: string; filtre?: string };
   aide?: string;
@@ -19,6 +21,9 @@ export const enRetard = (r: Record<string, any>) =>
 /** Facture fournisseur à payer dont l'échéance est passée. */
 export const achatEnRetard = (r: Record<string, any>) =>
   r.statut === "À payer" && !!r.date_echeance && String(r.date_echeance).slice(0, 10) < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+/** Commande fournisseur passée ou reçue en partie, dont la livraison prévue est dépassée (même règle que la tâche de relance). */
+export const commandeEnRetard = (r: Record<string, any>) =>
+  ["Commandée", "Reçue partiellement"].includes(r.statut) && !!r.date_livraison_prevue && String(r.date_livraison_prevue).slice(0, 10) < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 export type Filtre = { champ: string; label: string; options: string[]; defaut?: string };
 export type Definition = {
   collection: string;
@@ -158,6 +163,22 @@ export const DEFINITIONS: Record<string, Definition> = {
       { nom: "notes", label: "Notes", type: "long" },
     ],
   },
+  commandes_fournisseurs: {
+    collection: "commandes_fournisseurs", titre: "Commandes fournisseurs", intro: "Bons de commande à vos fournisseurs : brouillon, commande, réception des articles, puis facture fournisseur.", tri: "-created", expand: "id_fournisseur",
+    recherche: ["reference", "notes"],
+    titreFiche: (r) => r.reference || "Commande en brouillon",
+    colonnes: [{ cle: "reference", label: "Référence" }, { cle: "expand.id_fournisseur.nom", label: "Fournisseur" }, { cle: "date_commande", label: "Date de commande", type: "date" }, { cle: "date_livraison_prevue", label: "Livraison prévue", type: "date" }, { cle: "montant_ttc", label: "TTC", type: "euros" }, { cle: "statut", label: "Statut", type: "badge", calcul: (r) => (commandeEnRetard(r) ? "En retard" : r.statut) }],
+    filtres: [{ champ: "statut", label: "Statut", options: ["Brouillon", "Commandée", "Reçue partiellement", "Reçue", "Facturée", "Annulée"] }],
+    champs: [
+      { nom: "reference", label: "Référence", type: "lecture", aide: "Attribuée à la commande." }, { nom: "statut", label: "Statut", type: "lecture" },
+      { nom: "id_fournisseur", label: "Fournisseur", type: "lien", lien: { collection: "fournisseurs", libelle: "nom" } },
+      { nom: "date_commande", label: "Commandée le", type: "lecture" }, { nom: "date_livraison_prevue", label: "Livraison prévue", type: "date" },
+      { nom: "montant_ht", label: "Montant HT", type: "lecture", format: "euros" }, { nom: "montant_tva", label: "TVA", type: "lecture", format: "euros" }, { nom: "montant_ttc", label: "Montant TTC", type: "lecture", format: "euros" },
+      { nom: "fichier", label: "Bon de commande (PDF)", type: "fichier" }, { nom: "date_envoi", label: "Envoyée le", type: "lecture" },
+      { nom: "notes", label: "Notes", type: "long" },
+    ],
+    creation: true,
+  },
   achats: {
     collection: "achats", titre: "Factures fournisseurs", intro: "Factures et tickets de vos fournisseurs. Elles alimentent la page Chiffres et le registre des achats.", tri: "-date_achat,-created", expand: "id_fournisseur,id_categorie",
     recherche: ["description", "reference", "notes"],
@@ -170,7 +191,7 @@ export const DEFINITIONS: Record<string, Definition> = {
       { nom: "id_fournisseur", label: "Fournisseur", type: "lien", lien: { collection: "fournisseurs", libelle: "nom" } },
       { nom: "id_categorie", label: "Catégorie", type: "lien", lien: { collection: "categories", libelle: "nom" } },
       { nom: "montant_ht", label: "Montant HT", type: "euros", aide: "Saisie à la main, ou calculée depuis les lignes" }, { nom: "montant_tva", label: "TVA", type: "euros" }, { nom: "montant_ttc", label: "Montant TTC", type: "euros" },
-      { nom: "statut", label: "Statut", type: "lecture" }, { nom: "montant_regle", label: "Montant réglé", type: "lecture" },
+      { nom: "statut", label: "Statut", type: "lecture" }, { nom: "montant_regle", label: "Montant réglé", type: "lecture", format: "euros" },
       { nom: "justificatif", label: "Justificatif (PDF ou image)", type: "fichier", depot: true, aide: "PDF, JPG ou PNG, 10 Mo maximum. Un nouveau fichier remplace l’ancien." }, { nom: "notes", label: "Notes", type: "long" },
     ],
     creation: true,
