@@ -223,7 +223,7 @@ export const DEFINITIONS: Record<string, Definition> = {
   prestations: {
     collection: "prestations", titre: "Catalogue", intro: "Vos services et produits, repris dans les devis, factures et commandes. Seuls les produits ont un stock.", tri: "nom", recherche: ["nom", "description", "reference"],
     colonnes: [
-      { cle: "reference", label: "Référence" }, { cle: "nom", label: "Nom" }, { cle: "type", label: "Type", type: "badge" }, { cle: "prix_base", label: "Prix de vente HT", type: "euros" },
+      { cle: "nom", label: "Nom" }, { cle: "reference", label: "Référence" }, { cle: "type", label: "Type", type: "badge" }, { cle: "prix_base", label: "Prix de vente HT", type: "euros" },
       { cle: "stock_actuel", label: "Stock", type: "badge", calcul: (r) => (r.type !== "Produit" ? "" : stockBas(r) ? `${Number(r.stock_actuel) || 0} · à réapprovisionner` : String(Number(r.stock_actuel) || 0)) },
     ],
     filtres: [{ champ: "type", label: "Type", options: ["Service", "Produit"] }],

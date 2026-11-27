@@ -27,7 +27,7 @@ const MENU: { groupe: string; entrees: [string, string, LucideIcon][] }[] = [
   { groupe: "Pilotage", entrees: [["", "Tableau de bord", Gauge], ["mission-control", "Mission control", Radar], ["agenda", "Agenda", CalendarDays], ["taches", "Tâches", ListChecks], ["relances", "Relances", CalendarClock], ["leads", "Leads à traiter", Inbox], ["rattachements", "Rattachements", Link2]] },
   { groupe: "Clients", entrees: [["pipeline", "Pipeline clients", KanbanSquare], ["clients", "Clients", Building2], ["contacts", "Contacts", UserRound], ["echanges", "Échanges", MessagesSquare]] },
   { groupe: "Ventes", entrees: [["devis", "Devis", FileText], ["factures", "Factures", Receipt], ["missions", "Missions", Layers], ["prestations", "Catalogue", Package]] },
-  { groupe: "Achats", entrees: [["commandes_fournisseurs", "Commandes", ClipboardList], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["mouvements_stock", "Mouvements de stock", ArrowLeftRight], ["categories", "Catégories", BarChart3]] },
+  { groupe: "Achats", entrees: [["commandes_fournisseurs", "Commandes", ClipboardList], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["mouvements_stock", "Stock", ArrowLeftRight], ["categories", "Catégories", BarChart3]] },
   { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["taux_urssaf", "Taux URSSAF", Percent]] },
   { groupe: "Réglages", entrees: [["comptes", "Comptes clients", UsersRound], ["emetteur", "Émetteur", IdCard], ["journal", "Journal", ScrollText]] },
 ];
