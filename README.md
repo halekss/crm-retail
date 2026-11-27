@@ -43,11 +43,11 @@ Les droits sont écrits côté serveur (règles PocketBase et hooks) : l'interfa
 
 ## Feuille de route
 
-Déjà là : clients, contacts et rattachement automatique à l'entreprise, échanges, pipeline, agenda et tâches automatiques, catalogue, devis et factures à lignes (TVA par taux, acompte, solde, avoir), envoi par mail avec PDF, devis validé → mission, paiements multiples, relances d'impayés en 3 niveaux, achats, registres (livre des recettes, registre des achats) avec export CSV, chiffres, identité de l'émetteur, espace client.
+Déjà là : clients, contacts et rattachement automatique à l'entreprise, échanges, pipeline, agenda et tâches automatiques, catalogue, devis et factures à lignes (TVA par taux, acompte, solde, avoir), envoi par mail avec PDF, devis validé → mission, paiements multiples, relances d'impayés en 3 niveaux, factures fournisseurs (référence, échéance selon le délai du fournisseur, lignes, paiements partiels, tâche « Payer » à l'échéance), registres (livre des recettes, registre des achats) avec export CSV, chiffres, identité de l'émetteur, espace client.
 
 À construire :
 
-1. **Achats complets** : factures fournisseurs (lignes, échéance, paiements, statut), commandes fournisseurs.
+1. **Commandes fournisseurs** : commande, réception, transformation en facture fournisseur.
 2. **Stock** : articles, mouvements (entrées sur achat, sorties sur facture), alertes de seuil.
 3. **Banque** : import de relevés, rapprochement avec paiements et achats.
 4. **Conformité** : facturation électronique (Factur-X), export vers un outil de compta.
