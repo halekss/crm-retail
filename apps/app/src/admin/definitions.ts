@@ -24,6 +24,10 @@ export const achatEnRetard = (r: Record<string, any>) =>
 /** Commande fournisseur passée ou reçue en partie, dont la livraison prévue est dépassée (même règle que la tâche de relance). */
 export const commandeEnRetard = (r: Record<string, any>) =>
   ["Commandée", "Reçue partiellement"].includes(r.statut) && !!r.date_livraison_prevue && String(r.date_livraison_prevue).slice(0, 10) < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+/** Produit dont le stock est au seuil d'alerte ou en dessous (seuil > 0). */
+export const stockBas = (r: Record<string, any>) => r.type === "Produit" && Number(r.seuil_alerte) > 0 && Number(r.stock_actuel) <= Number(r.seuil_alerte);
+/** Quantité avec son signe : « +5 », « −2 ». */
+export const signe = (q: unknown) => { const n = Number(q) || 0; return `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n)}`; };
 export type Filtre = { champ: string; label: string; options: string[]; defaut?: string };
 export type Definition = {
   collection: string;
@@ -217,13 +221,34 @@ export const DEFINITIONS: Record<string, Definition> = {
     champs: [{ nom: "activite", label: "Activité", type: "texte" }, { nom: "taux", label: "Taux (%)", type: "nombre" }], creation: true,
   },
   prestations: {
-    collection: "prestations", titre: "Catalogue", intro: "Vos prestations et produits, repris dans les devis.", tri: "nom", recherche: ["nom", "description"],
-    colonnes: [{ cle: "nom", label: "Nom" }, { cle: "delai_indicatif", label: "Délai" }, { cle: "prix_base", label: "Prix de base", type: "euros" }],
+    collection: "prestations", titre: "Catalogue", intro: "Vos services et produits, repris dans les devis, factures et commandes. Seuls les produits ont un stock.", tri: "nom", recherche: ["nom", "description", "reference"],
+    colonnes: [
+      { cle: "nom", label: "Nom" }, { cle: "reference", label: "Référence" }, { cle: "type", label: "Type", type: "badge" }, { cle: "prix_base", label: "Prix de vente HT", type: "euros" },
+      { cle: "stock_actuel", label: "Stock", type: "badge", calcul: (r) => (r.type !== "Produit" ? "" : stockBas(r) ? `${Number(r.stock_actuel) || 0} · à réapprovisionner` : String(Number(r.stock_actuel) || 0)) },
+    ],
+    filtres: [{ champ: "type", label: "Type", options: ["Service", "Produit"] }],
     champs: [
+      { nom: "type", label: "Type", type: "choix", options: ["Service", "Produit"] }, { nom: "reference", label: "Référence", type: "texte" },
       { nom: "nom", label: "Nom", type: "texte" }, { nom: "description", label: "Description", type: "long" }, { nom: "livrables", label: "Livrables", type: "long" },
-      { nom: "delai_indicatif", label: "Délai indicatif", type: "texte" }, { nom: "prix_base", label: "Prix de base", type: "euros" },
+      { nom: "delai_indicatif", label: "Délai indicatif", type: "texte" }, { nom: "prix_base", label: "Prix de vente HT", type: "euros" },
+      { nom: "prix_achat", label: "Prix d’achat HT", type: "euros", aide: "Repris dans les commandes et factures fournisseurs" },
+      { nom: "seuil_alerte", label: "Seuil d’alerte", type: "nombre", aide: "Sous ce stock, une tâche « Réapprovisionner » apparaît" },
+      { nom: "stock_actuel", label: "Stock actuel", type: "lecture" },
     ],
     creation: true,
+  },
+  mouvements_stock: {
+    collection: "mouvements_stock", titre: "Mouvements de stock", intro: "Les entrées et sorties de stock, jamais modifiées. Une erreur se corrige par une correction ou un inventaire depuis la fiche de l’article.", tri: "-created", expand: "id_prestation", recherche: ["motif"],
+    colonnes: [
+      { cle: "date", label: "Date", type: "date" }, { cle: "expand.id_prestation.nom", label: "Article" }, { cle: "type", label: "Type", type: "badge" },
+      { cle: "quantite", label: "Quantité", calcul: (r) => signe(r.quantite) }, { cle: "motif", label: "Motif" },
+    ],
+    champs: [
+      { nom: "date", label: "Date", type: "lecture" }, lienPresta, { nom: "type", label: "Type", type: "lecture" }, { nom: "quantite", label: "Quantité", type: "lecture" },
+      { nom: "motif", label: "Motif", type: "lecture" }, { nom: "auteur", label: "Auteur", type: "lecture" },
+      { nom: "id_commande", label: "Commande fournisseur", type: "lien", lien: { collection: "commandes_fournisseurs", libelle: "reference" } },
+      { nom: "id_facture", label: "Facture", type: "lien", lien: { collection: "factures", libelle: "reference" } },
+    ],
   },
   emetteur: {
     collection: "emetteur", titre: "Émetteur", intro: "Votre identité sur les devis, les factures, les mails et l’espace client. Une seule fiche.", tri: "-updated", recherche: [],

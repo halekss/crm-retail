@@ -62,6 +62,7 @@ routerAdd("POST", "/api/admin/factures/{id}/envoyer", (e) => {
     x.set("statut", "Envoyée");
     x.set("date_envoi", o.maintenant());
     tx.save(x);
+    require(`${__hooks}/stock.js`).depuisFacture(tx, x);
     require(`${__hooks}/mails.js`).facture(tx, x, contact, pdf);
     r.set("reference", x.getString("reference"));
   });

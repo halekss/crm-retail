@@ -67,6 +67,8 @@ export function EditeurLignes({ parent, r, recharger }: { parent: "devis" | "fac
   const tvaDefaut = Number(emetteur.data?.[0]?.taux_tva) || 0;
   const prestations = useQuery({ queryKey: ["prestations", "catalogue"], staleTime: 60_000, queryFn: () => pb.collection("prestations").getFullList({ sort: "nom" }) });
   const [choix, setChoix] = useState("");
+  const achat = parent === "achats" || parent === "commandes_fournisseurs";
+  const prix = (p: Enr) => Number((achat && p.prix_achat) || p.prix_base) || 0; // achat : prix d'achat, à défaut prix de vente
   const lignes = q.data ?? [];
   const fige = motifFige(parent, r);
 
@@ -95,12 +97,12 @@ export function EditeurLignes({ parent, r, recharger }: { parent: "devis" | "fac
       <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
         <Select aria-label="Prestation du catalogue" value={choix} onChange={(e) => setChoix(e.target.value)} className={`${CHAMP} w-full sm:w-72`}>
           <option value="">Choisir une prestation…</option>
-          {(prestations.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.nom} · {eur.format(Number(p.prix_base) || 0)}</option>)}
+          {(prestations.data ?? []).map((p) => <option key={p.id} value={p.id}>{p.reference ? `${p.reference} · ` : ""}{p.nom} · {eur.format(prix(p))}</option>)}
         </Select>
         <Bouton disabled={!choix} onClick={async () => {
           const p = (prestations.data ?? []).find((x) => x.id === choix);
           if (!p) return;
-          await ajouter({ designation: p.nom, quantite: 1, prix_unitaire_ht: Number(p.prix_base) || 0, taux_tva: tvaDefaut, id_prestation: p.id });
+          await ajouter({ designation: p.nom, quantite: 1, prix_unitaire_ht: prix(p), taux_tva: tvaDefaut, id_prestation: p.id });
           setChoix("");
         }}><Plus aria-hidden="true" /> Ajouter depuis le catalogue</Bouton>
       </div>

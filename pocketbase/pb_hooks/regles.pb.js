@@ -94,7 +94,7 @@ onRecordUpdate((e) => {
 // Champs internes jamais renvoyés aux clients ni aux visiteurs.
 onRecordEnrich((e) => {
   if (!require(`${__hooks}/outils.js`).estAdmin(e.requestInfo.auth)) {
-    const caches = { clients: ["statut", "secteur_activite", "date_premier_contact", "nom_normalise", "numero_client"], missions: ["budget"], prestations: ["prix_base"] };
+    const caches = { clients: ["statut", "secteur_activite", "date_premier_contact", "nom_normalise", "numero_client"], missions: ["budget"], prestations: ["prix_base", "prix_achat", "stock_actuel", "seuil_alerte"] };
     for (const champ of caches[e.record.collection().name] || []) e.record.hide(champ);
   }
   e.next();
