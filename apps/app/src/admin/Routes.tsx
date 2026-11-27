@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, NavLink, Navigate, useNavigate, Outlet, Route, Routes } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { BarChart3, BookOpen, BellRing, Building2, CalendarClock, CalendarDays, ChartColumnBig, CircleCheck, ClipboardList, FileCheck2, FileText, Gauge, IdCard, Inbox, KanbanSquare, Landmark, Layers, Link2, ListChecks, LogOut, Menu, MessagesSquare, Package, PackageCheck, Percent, Radar, Receipt, ScrollText, Send, ShoppingCart, Trash2, Truck, Undo2, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BarChart3, BookOpen, BellRing, Building2, CalendarClock, CalendarDays, ChartColumnBig, CircleCheck, ClipboardList, FileCheck2, FileText, Gauge, IdCard, Inbox, KanbanSquare, Landmark, Layers, Link2, ListChecks, LogOut, Menu, MessagesSquare, Package, PackageCheck, Percent, Radar, Receipt, ScrollText, Send, ShoppingCart, Trash2, Truck, Undo2, UserRound, UsersRound, X, type LucideIcon } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, Input, Label, Logo, cn, formatDateCourte, formatEuros, toast } from "@crm/ui";
 import { Garde } from "../composants/Garde";
 import { ConnexionAdmin } from "../pages/admin/Connexion";
@@ -15,9 +15,9 @@ import { Taches } from "../pages/admin/Taches";
 import { Agenda } from "../pages/admin/Agenda";
 import { pb, messageErreur } from "../lib/pb";
 import { deconnecter, useSession } from "../lib/session";
-import { DEFINITIONS, enRetard } from "./definitions";
+import { DEFINITIONS, enRetard, signe, stockBas } from "./definitions";
 import { Liste } from "./Liste";
-import { Bouton, CHAMP } from "./ui";
+import { Bouton, CHAMP, Etiquette } from "./ui";
 import { Fiche } from "./Fiche";
 import { EditeurLignes } from "./Lignes";
 import { useMarque } from "../lib/marque";
@@ -27,7 +27,7 @@ const MENU: { groupe: string; entrees: [string, string, LucideIcon][] }[] = [
   { groupe: "Pilotage", entrees: [["", "Tableau de bord", Gauge], ["mission-control", "Mission control", Radar], ["agenda", "Agenda", CalendarDays], ["taches", "Tâches", ListChecks], ["relances", "Relances", CalendarClock], ["leads", "Leads à traiter", Inbox], ["rattachements", "Rattachements", Link2]] },
   { groupe: "Clients", entrees: [["pipeline", "Pipeline clients", KanbanSquare], ["clients", "Clients", Building2], ["contacts", "Contacts", UserRound], ["echanges", "Échanges", MessagesSquare]] },
   { groupe: "Ventes", entrees: [["devis", "Devis", FileText], ["factures", "Factures", Receipt], ["missions", "Missions", Layers], ["prestations", "Catalogue", Package]] },
-  { groupe: "Achats", entrees: [["commandes_fournisseurs", "Commandes", ClipboardList], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["categories", "Catégories", BarChart3]] },
+  { groupe: "Achats", entrees: [["commandes_fournisseurs", "Commandes", ClipboardList], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["mouvements_stock", "Mouvements de stock", ArrowLeftRight], ["categories", "Catégories", BarChart3]] },
   { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["taux_urssaf", "Taux URSSAF", Percent]] },
   { groupe: "Réglages", entrees: [["comptes", "Comptes clients", UsersRound], ["emetteur", "Émetteur", IdCard], ["journal", "Journal", ScrollText]] },
 ];
@@ -347,11 +347,66 @@ function EffacerContact({ r }: { r: Record<string, any> }) {
   );
 }
 
+/** Stock d'un produit : niveau, inventaire, correction (écart signé + motif) et 20 derniers mouvements. Rien pour un service. */
+function StockProduit({ r, recharger }: { r: Record<string, any>; recharger: () => void }) {
+  const qc = useQueryClient();
+  const [compte, setCompte] = useState("");
+  const [ecart, setEcart] = useState("");
+  const [motif, setMotif] = useState("");
+  const liste = useQuery({ queryKey: ["mouvements_stock", r.id, r.stock_actuel], enabled: r.type === "Produit", queryFn: () => pb.collection("mouvements_stock").getList(1, 20, { filter: `id_prestation = "${r.id}"`, sort: "-created" }) });
+  if (r.type !== "Produit") return null;
+  const nombre = (t: string) => Number(t.replace(/\s/g, "").replace(",", "."));
+  const envoyer = async (body: object, message: string, vider: () => void) => {
+    try {
+      await pb.send(`/api/admin/prestations/${r.id}/stock`, { method: "POST", body });
+      toast.success(message); vider();
+      await qc.invalidateQueries({ queryKey: ["mouvements_stock"] }); recharger();
+    } catch (e) { toast.error(messageErreur(e)); }
+  };
+  const champ = (id: string, label: string, v: string, set: (t: string) => void, classe: string, extra?: object) =>
+    <div className="flex flex-col gap-1"><Label htmlFor={id}>{label}</Label><Input id={id} value={v} onChange={(e) => set(e.target.value)} className={`${CHAMP} ${classe}`} required {...extra} /></div>;
+  return (
+    <section aria-labelledby="titre-stock" className="rounded-md border border-filet px-4 py-3.5">
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+        <h2 id="titre-stock" className="mr-auto text-xs font-medium tracking-[1px] text-texte-2 uppercase">Stock</h2>
+        <p className="chiffres font-titres text-[32px] leading-[1.05] font-bold tracking-[-.6px]">{Number(r.stock_actuel) || 0}</p>
+        {stockBas(r) && <Etiquette ton="alerte">sous le seuil de réapprovisionnement</Etiquette>}
+      </div>
+      <div className="mt-4 flex flex-wrap gap-x-8 gap-y-4">
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); envoyer({ mode: "inventaire", quantite: nombre(compte) }, "Inventaire enregistré.", () => setCompte("")); }}>
+          {champ("stock-compte", "Inventaire : stock compté", compte, setCompte, "w-32 text-right font-mono", { inputMode: "decimal" })}
+          <Bouton type="submit">Enregistrer l’inventaire</Bouton>
+        </form>
+        <form className="flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); envoyer({ mode: "correction", quantite: nombre(ecart), motif }, "Correction enregistrée.", () => { setEcart(""); setMotif(""); }); }}>
+          {champ("stock-ecart", "Correction : écart (+ ou −)", ecart, setEcart, "w-32 text-right font-mono", { inputMode: "decimal" })}
+          {champ("stock-motif", "Motif", motif, setMotif, "w-56")}
+          <Bouton type="submit">Enregistrer la correction</Bouton>
+        </form>
+      </div>
+      {(liste.data?.items ?? []).length > 0 && (
+        <ul className="mt-4 flex flex-col divide-y divide-filet border-t border-filet">
+          {liste.data!.items.map((m) => (
+            <li key={m.id} className="flex flex-wrap items-center gap-x-3 py-1.5 text-sm">
+              <span className="w-24 shrink-0 text-texte-2">{formatDateCourte(m.date)}</span>
+              <span className="w-24 shrink-0"><Etiquette>{m.type}</Etiquette></span>
+              <span className="chiffres w-16 shrink-0 text-right font-mono">{signe(m.quantite)}</span>
+              <span className="mr-auto min-w-0 text-texte-2">{m.motif}</span>
+              {m.id_commande && <Link to={`/admin/commandes_fournisseurs/${m.id_commande}`} className="text-citron">Commande</Link>}
+              {m.id_facture && <Link to={`/admin/factures/${m.id_facture}`} className="text-citron">Facture</Link>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 const EXTRAS: Record<string, (r: Record<string, any>, recharger: () => void) => React.ReactNode> = {
   devis: (r, recharger) => <><EditeurLignes parent="devis" r={r} recharger={recharger} /><EnvoyerDevis r={r} recharger={recharger} /><FacturerDevis r={r} /></>,
   factures: (r, recharger) => <><EditeurLignes parent="factures" r={r} recharger={recharger} /><ActionsFacture r={r} recharger={recharger} /></>,
   achats: (r, recharger) => <><EditeurLignes parent="achats" r={r} recharger={recharger} /><PaiementsAchat r={r} recharger={recharger} /></>,
   commandes_fournisseurs: (r, recharger) => <><EditeurLignes parent="commandes_fournisseurs" r={r} recharger={recharger} /><ActionsCommande r={r} recharger={recharger} /></>,
+  prestations: (r, recharger) => <StockProduit r={r} recharger={recharger} />,
   contacts: (r) => <EffacerContact r={r} />,
   leads: (r) => <EffacerContact r={r} />,
 };

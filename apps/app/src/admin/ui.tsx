@@ -105,7 +105,7 @@ export function Zone({ titre, lien, className, children, id }: { titre: string; 
 export const CHAMP = "h-9 rounded-md border-filet bg-panneau px-3 py-0 text-sm text-texte placeholder:text-texte-3";
 export const ZONE_TEXTE = "rounded-md border-filet bg-panneau px-3 py-2 text-sm text-texte placeholder:text-texte-3";
 
-const ALERTE = /retard|vérifier|erreur|annul|perdu|refus|haute|à relire|en pause|inactif|dépass/i;
+const ALERTE = /retard|vérifier|erreur|annul|perdu|refus|haute|à relire|en pause|inactif|dépass|réapprovisionner/i;
 const VIF = /^(nouveau|payée|validé|envoyée?|client actif|livré|facturée|commandée|reçue$|en cours|faite|vérifié|publiée|actif|gagné|signé)/i;
 /** Ton d'une étiquette selon la valeur affichée (statut, étape, urgence…). */
 export function tonStatut(v: string): TonEtiquette {
