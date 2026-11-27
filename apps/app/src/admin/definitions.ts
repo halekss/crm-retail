@@ -16,6 +16,9 @@ export type Colonne = { cle: string; label: string; type?: "date" | "euros" | "b
 /** Facture envoyée, non payée, échéance passée (même règle que le serveur). */
 export const enRetard = (r: Record<string, any>) =>
   r.statut === "Envoyée" && r.type !== "Avoir" && !!r.date_echeance && String(r.date_echeance).slice(0, 10) < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
+/** Facture fournisseur à payer dont l'échéance est passée. */
+export const achatEnRetard = (r: Record<string, any>) =>
+  r.statut === "À payer" && !!r.date_echeance && String(r.date_echeance).slice(0, 10) < new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Paris" });
 export type Filtre = { champ: string; label: string; options: string[]; defaut?: string };
 export type Definition = {
   collection: string;
@@ -156,22 +159,31 @@ export const DEFINITIONS: Record<string, Definition> = {
     ],
   },
   achats: {
-    collection: "achats", titre: "Achats", intro: "Vos dépenses, saisies à la main. Elles alimentent la page Chiffres.", tri: "-date_achat,-created", expand: "id_fournisseur,id_categorie",
-    recherche: ["description", "notes"],
-    titreFiche: (r) => r.description || "Achat",
-    colonnes: [{ cle: "date_achat", label: "Date", type: "date" }, { cle: "description", label: "Description" }, { cle: "expand.id_fournisseur.nom", label: "Fournisseur" }, { cle: "expand.id_categorie.nom", label: "Catégorie" }, { cle: "montant_ht", label: "HT", type: "euros" }, { cle: "montant_ttc", label: "TTC", type: "euros" }],
+    collection: "achats", titre: "Factures fournisseurs", intro: "Factures et tickets de vos fournisseurs. Elles alimentent la page Chiffres et le registre des achats.", tri: "-date_achat,-created", expand: "id_fournisseur,id_categorie",
+    recherche: ["description", "reference", "notes"],
+    titreFiche: (r) => r.description || r.reference || "Facture fournisseur",
+    colonnes: [{ cle: "date_achat", label: "Date", type: "date" }, { cle: "reference", label: "Référence" }, { cle: "expand.id_fournisseur.nom", label: "Fournisseur" }, { cle: "description", label: "Description" }, { cle: "montant_ttc", label: "TTC", type: "euros" }, { cle: "date_echeance", label: "Échéance", type: "date" }, { cle: "statut", label: "Statut", type: "badge", calcul: (r) => (achatEnRetard(r) ? "En retard" : r.statut) }],
+    filtres: [{ champ: "statut", label: "Statut", options: ["À payer", "Payée"] }],
     champs: [
-      { nom: "description", label: "Description", type: "texte" }, { nom: "date_achat", label: "Date de l’achat", type: "date" },
+      { nom: "description", label: "Description", type: "texte" }, { nom: "reference", label: "N° de facture du fournisseur", type: "texte" },
+      { nom: "date_achat", label: "Date de l’achat", type: "date" }, { nom: "date_echeance", label: "Échéance", type: "date", aide: "Proposée selon le délai de paiement du fournisseur" },
       { nom: "id_fournisseur", label: "Fournisseur", type: "lien", lien: { collection: "fournisseurs", libelle: "nom" } },
       { nom: "id_categorie", label: "Catégorie", type: "lien", lien: { collection: "categories", libelle: "nom" } },
-      { nom: "montant_ht", label: "Montant HT", type: "euros" }, { nom: "montant_tva", label: "TVA", type: "euros" }, { nom: "montant_ttc", label: "Montant TTC", type: "euros" },
+      { nom: "montant_ht", label: "Montant HT", type: "euros", aide: "Saisie à la main, ou calculée depuis les lignes" }, { nom: "montant_tva", label: "TVA", type: "euros" }, { nom: "montant_ttc", label: "Montant TTC", type: "euros" },
+      { nom: "statut", label: "Statut", type: "lecture" }, { nom: "montant_regle", label: "Montant réglé", type: "lecture" },
       { nom: "justificatif", label: "Justificatif (PDF ou image)", type: "fichier", depot: true, aide: "PDF, JPG ou PNG, 10 Mo maximum. Un nouveau fichier remplace l’ancien." }, { nom: "notes", label: "Notes", type: "long" },
     ],
     creation: true,
   },
   fournisseurs: {
-    collection: "fournisseurs", titre: "Fournisseurs", tri: "nom", recherche: ["nom"],
-    colonnes: [{ cle: "nom", label: "Fournisseur" }], champs: [{ nom: "nom", label: "Nom", type: "texte" }], creation: true,
+    collection: "fournisseurs", titre: "Fournisseurs", tri: "nom", recherche: ["nom", "email"],
+    colonnes: [{ cle: "nom", label: "Nom" }, { cle: "email", label: "E-mail" }, { cle: "telephone", label: "Téléphone" }, { cle: "delai_paiement", label: "Délai (j)" }],
+    champs: [
+      { nom: "nom", label: "Nom", type: "texte" }, { nom: "email", label: "E-mail", type: "email" }, { nom: "telephone", label: "Téléphone", type: "texte" },
+      { nom: "adresse", label: "Adresse", type: "long" }, { nom: "siret", label: "SIRET", type: "texte" }, { nom: "iban", label: "IBAN", type: "texte" },
+      { nom: "delai_paiement", label: "Délai de paiement (jours)", type: "nombre", aide: "Jours entre la facture et son échéance" }, { nom: "notes", label: "Notes", type: "long" },
+    ],
+    creation: true,
   },
   categories: {
     collection: "categories", titre: "Catégories", intro: "Les catégories de dépenses, pour le graphique de la page Chiffres.", tri: "nom", recherche: ["nom"],

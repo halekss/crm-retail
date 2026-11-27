@@ -20,6 +20,9 @@ function regles(app) {
   for (const f of chercher(app, "factures", 'statut = "Envoyée" && type != "Avoir" && date_echeance != "" && date_echeance < {:jour}', { jour: `${jour} 00:00:00.000Z` })) {
     taches.push({ cle: `facture_en_retard:${f.id}`, titre: `Relancer la facture ${f.getString("reference")}`, id_facture: f.id, id_client: f.getString("id_client"), id_contact: f.getString("id_contact"), debut: jour });
   }
+  for (const x of chercher(app, "achats", 'statut = "À payer" && date_echeance != "" && date_echeance <= {:jour}', { jour: `${jour} 23:59:59.999Z` })) {
+    taches.push({ cle: `achat_a_payer:${x.id}`, titre: `Payer ${x.getString("reference") ? "la facture fournisseur " + x.getString("reference") : "l'achat « " + x.getString("description") + " »"}`, id_achat: x.id, debut: jour });
+  }
   for (const e of chercher(app, "echanges", 'relance_faite = false && date_prochaine_action != "" && date_prochaine_action <= {:fin}', { fin: `${jour} 23:59:59.999Z` })) {
     const date = e.getString("date_prochaine_action").slice(0, 10);
     taches.push({ cle: `relance:${e.id}:${date}`, titre: e.getString("prochaine_action") || "Relancer le contact", id_contact: e.getString("id_contact"), id_mission: e.getString("id_mission"), debut: date });
@@ -44,7 +47,7 @@ function synchroniser(app) {
     r.set("origine", "Automatique");
     r.set("declencheur", t.cle);
     r.set("debut", `${t.debut} 00:00:00.000Z`);
-    for (const champ of ["id_devis", "id_facture", "id_client", "id_contact", "id_mission"]) if (t[champ]) r.set(champ, t[champ]);
+    for (const champ of ["id_devis", "id_facture", "id_achat", "id_client", "id_contact", "id_mission"]) if (t[champ]) r.set(champ, t[champ]);
     app.save(r);
     crees++;
   }

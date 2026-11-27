@@ -72,29 +72,11 @@ routerAdd("POST", "/api/admin/factures/{id}/envoyer", (e) => {
 // Paiement reçu : date, mode et montant (par défaut, le reste à payer). Plusieurs paiements possibles ; la facture
 // passe « Payée » quand tout est réglé (pb_hooks/paiements.pb.js). Un paiement ne dépasse pas le reste à payer.
 routerAdd("POST", "/api/admin/factures/{id}/payee", (e) => {
-  const o = require(`${__hooks}/outils.js`);
-  const { arrondi } = require(`${__hooks}/factures.js`);
-  const MODES = ["Virement", "Chèque", "Carte", "Espèces", "Autre"];
-  const body = e.requestInfo().body;
-  const mode = String(body.mode_paiement || "");
-  if (!MODES.includes(mode)) throw new BadRequestError("Mode de paiement attendu : " + MODES.join(", ") + ".");
-  const date = String(body.date_paiement || "").slice(0, 10);
-  if (date && !/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new BadRequestError("Date attendue au format AAAA-MM-JJ.");
-  const r = e.app.findRecordById("factures", e.request.pathValue("id"));
-  if (r.getString("statut") !== "Envoyée") throw new BadRequestError("Seule une facture envoyée et pas encore réglée reçoit un paiement.");
-  if (r.getString("type") === "Avoir") throw new BadRequestError("Un avoir ne se paie pas.");
-  const reste = arrondi(r.getFloat("montant_ttc") - r.getFloat("montant_regle"));
-  const montant = body.montant === undefined || body.montant === null || body.montant === "" ? reste : arrondi(Number(body.montant));
-  if (!(montant > 0)) throw new BadRequestError("Le montant doit être positif.");
-  if (montant > reste + 0.005) throw new BadRequestError(`Le montant dépasse le reste à payer (${reste.toFixed(2).replace(".", ",")} €).`);
-  const p = new Record(e.app.findCollectionByNameOrId("paiements"));
-  p.set("id_facture", r.id);
-  p.set("date", (date || o.maintenant().slice(0, 10)) + " 00:00:00.000Z");
-  p.set("montant", montant);
-  p.set("mode", mode);
-  e.app.save(p);
-  o.journaliser(e.app, "facture : paiement", r.getString("reference"), `${montant} € (${mode})`, e.auth.email());
-  return e.json(200, { ok: true, id: p.id });
+  return require(`${__hooks}/paiements.js`).enregistrer(e, "factures", (r) => {
+    if (r.getString("statut") !== "Envoyée") return "Seule une facture envoyée et pas encore réglée reçoit un paiement.";
+    if (r.getString("type") === "Avoir") return "Un avoir ne se paie pas.";
+    return "";
+  });
 }, $apis.requireAuth("comptes_admin"));
 
 // « Relancer » une facture en retard : mail au client au ton du niveau suivant (1 rappel, 2 relance, 3 dernière relance
