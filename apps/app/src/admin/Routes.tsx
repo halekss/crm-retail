@@ -27,7 +27,7 @@ const MENU: { groupe: string; entrees: [string, string, LucideIcon][] }[] = [
   { groupe: "Pilotage", entrees: [["", "Tableau de bord", Gauge], ["mission-control", "Mission control", Radar], ["agenda", "Agenda", CalendarDays], ["taches", "Tâches", ListChecks], ["relances", "Relances", CalendarClock], ["leads", "Leads à traiter", Inbox], ["rattachements", "Rattachements", Link2]] },
   { groupe: "Clients", entrees: [["pipeline", "Pipeline clients", KanbanSquare], ["clients", "Clients", Building2], ["contacts", "Contacts", UserRound], ["echanges", "Échanges", MessagesSquare]] },
   { groupe: "Ventes", entrees: [["devis", "Devis", FileText], ["factures", "Factures", Receipt], ["missions", "Missions", Layers], ["prestations", "Catalogue", Package]] },
-  { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["achats", "Achats", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["categories", "Catégories", BarChart3], ["taux_urssaf", "Taux URSSAF", Percent]] },
+  { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["categories", "Catégories", BarChart3], ["taux_urssaf", "Taux URSSAF", Percent]] },
   { groupe: "Réglages", entrees: [["comptes", "Comptes clients", UsersRound], ["emetteur", "Émetteur", IdCard], ["journal", "Journal", ScrollText]] },
 ];
 
@@ -151,7 +151,7 @@ function ActionsFacture({ r, recharger }: { r: Record<string, any>; recharger: (
   return (
     <div className="flex flex-col gap-4">
       {enRetard(r) && <Relancer r={r} action={action} />}
-      {r.type !== "Avoir" && <Paiements key={`${r.statut}-${r.montant_regle}`} r={r} action={action} recharger={recharger} />}
+      {r.type !== "Avoir" && <Paiements key={`${r.statut}-${r.montant_regle}`} collection="factures" r={r} action={action} recharger={recharger} />}
       {r.statut === "Annulée" && <p className="text-sm text-texte-3">Annulée par un avoir.</p>}
       {["Envoyée", "Payée"].includes(r.statut) && r.type !== "Avoir" && (
         <div><Bouton onClick={() => confirm(`Annuler ${nom} par un avoir ? L’avoir est créé en brouillon, à envoyer ensuite.`) && action("avoir", "Avoir créé en brouillon.")}><Undo2 aria-hidden="true" /> Annuler par un avoir</Bouton></div>
@@ -161,16 +161,17 @@ function ActionsFacture({ r, recharger }: { r: Record<string, any>; recharger: (
 }
 
 /** Paiements d'une facture : réglé, reste à payer, liste (suppression en cas d'erreur de saisie) et saisie d'un paiement. */
-function Paiements({ r, action, recharger }: { r: Record<string, any>; action: (chemin: string, message?: string, body?: object) => Promise<void>; recharger: () => void }) {
+function Paiements({ collection, r, action, recharger }: { collection: "factures" | "achats"; r: Record<string, any>; action: (chemin: string, message?: string, body?: object) => Promise<void>; recharger: () => void }) {
   const ttc = Number(r.montant_ttc) || 0;
   const regle = Number(r.montant_regle) || 0;
   const reste = Math.round((ttc - regle) * 100) / 100;
   const [montant, setMontant] = useState(reste.toFixed(2).replace(".", ","));
   const [date, setDate] = useState(new Date().toISOString().slice(0, 10));
   const [mode, setMode] = useState("Virement");
-  const liste = useQuery({ queryKey: ["paiements", r.id, r.montant_regle], queryFn: () => pb.collection("paiements").getFullList({ filter: `id_facture = "${r.id}"`, sort: "date,created" }) });
+  const liste = useQuery({ queryKey: ["paiements", r.id, r.montant_regle], queryFn: () => pb.collection("paiements").getFullList({ filter: `${collection === "achats" ? "id_achat" : "id_facture"} = "${r.id}"`, sort: "date,created" }) });
   const paiements = liste.data ?? [];
-  const ouverte = r.statut === "Envoyée";
+  const achat = collection === "achats";
+  const ouverte = r.statut === (achat ? "À payer" : "Envoyée");
   if (!ouverte && paiements.length === 0) return null;
   const supprimer = async (id: string) => {
     try { await pb.collection("paiements").delete(id); toast.success("Paiement supprimé."); recharger(); }
@@ -179,9 +180,9 @@ function Paiements({ r, action, recharger }: { r: Record<string, any>; action: (
   return (
     <section aria-labelledby="titre-paiements" className="rounded-md border border-filet px-4 py-3.5">
       <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-        <h2 id="titre-paiements" className="mr-auto text-xs font-medium tracking-[1px] text-texte-2 uppercase">Paiements</h2>
+        <h2 id="titre-paiements" className="mr-auto text-xs font-medium tracking-[1px] text-texte-2 uppercase">{achat ? "Paiements au fournisseur" : "Paiements"}</h2>
         <p className="text-sm text-texte-2">Réglé <span className="font-mono text-texte">{formatEuros(regle)}</span> sur <span className="font-mono">{formatEuros(ttc)}</span></p>
-        {r.statut === "Payée" ? <p className="text-sm font-medium">Payée le {formatDateCourte(r.date_paiement)}</p>
+        {r.statut === "Payée" ? <p className="text-sm font-medium">Payée{r.date_paiement ? ` le ${formatDateCourte(r.date_paiement)}` : ""}</p>
           : <p className="text-sm">Reste à payer <span className="font-mono font-medium">{formatEuros(reste)}</span></p>}
       </div>
       {paiements.length > 0 && (
@@ -201,7 +202,7 @@ function Paiements({ r, action, recharger }: { r: Record<string, any>; action: (
       )}
       {ouverte && (
         <form className="mt-3 flex flex-wrap items-end gap-3" onSubmit={(e) => { e.preventDefault(); action("payee", "Paiement enregistré.", { montant: Number(montant.replace(/\s/g, "").replace(",", ".")), mode_paiement: mode, date_paiement: date }); }}>
-          <div className="flex flex-col gap-1"><Label htmlFor="montant-paiement">Montant reçu (€)</Label><Input id="montant-paiement" inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value)} className={`${CHAMP} w-32 text-right font-mono`} required /></div>
+          <div className="flex flex-col gap-1"><Label htmlFor="montant-paiement">{achat ? "Montant payé (€)" : "Montant reçu (€)"}</Label><Input id="montant-paiement" inputMode="decimal" value={montant} onChange={(e) => setMontant(e.target.value)} className={`${CHAMP} w-32 text-right font-mono`} required /></div>
           <div className="flex flex-col gap-1"><Label htmlFor="date-paiement">Date</Label><Input id="date-paiement" type="date" value={date} onChange={(e) => setDate(e.target.value)} className={CHAMP} required /></div>
           <div className="flex flex-col gap-1"><Label htmlFor="mode-paiement">Mode</Label>
             <select id="mode-paiement" value={mode} onChange={(e) => setMode(e.target.value)} className="h-9 rounded-md border border-filet bg-panneau px-3 text-sm">
@@ -213,6 +214,15 @@ function Paiements({ r, action, recharger }: { r: Record<string, any>; action: (
       )}
     </section>
   );
+}
+
+/** Paiements d'une facture fournisseur. */
+function PaiementsAchat({ r, recharger }: { r: Record<string, any>; recharger: () => void }) {
+  const action = async (chemin: string, message?: string, body?: object) => {
+    try { await pb.send(`/api/admin/achats/${r.id}/${chemin}`, { method: "POST", body: body ?? {} }); toast.success(message!); recharger(); }
+    catch (e) { toast.error(messageErreur(e)); }
+  };
+  return <Paiements key={`${r.statut}-${r.montant_regle}`} collection="achats" r={r} action={action} recharger={recharger} />;
 }
 
 /** Facture en retard : jours de retard, relances faites, bouton « Relancer » (mail au client, PDF joint). */
@@ -268,6 +278,7 @@ function EffacerContact({ r }: { r: Record<string, any> }) {
 const EXTRAS: Record<string, (r: Record<string, any>, recharger: () => void) => React.ReactNode> = {
   devis: (r, recharger) => <><EditeurLignes parent="devis" r={r} recharger={recharger} /><EnvoyerDevis r={r} recharger={recharger} /><FacturerDevis r={r} /></>,
   factures: (r, recharger) => <><EditeurLignes parent="factures" r={r} recharger={recharger} /><ActionsFacture r={r} recharger={recharger} /></>,
+  achats: (r, recharger) => <><EditeurLignes parent="achats" r={r} recharger={recharger} /><PaiementsAchat r={r} recharger={recharger} /></>,
   contacts: (r) => <EffacerContact r={r} />,
   leads: (r) => <EffacerContact r={r} />,
 };
