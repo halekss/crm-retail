@@ -13,7 +13,7 @@ const FILTRES = { "À faire": 'etat = "À faire"', Faites: 'etat = "Faite"', Tou
 const GROUPES = ["En retard", "Aujourd’hui", "À venir", "Sans date"] as const;
 
 function lien(e: Ev): string {
-  for (const [champ, base] of [["id_devis", "devis"], ["id_facture", "factures"], ["id_contact", "contacts"], ["id_mission", "missions"]] as const) if (e[champ]) return `/admin/${base}/${e[champ]}`;
+  for (const [champ, base] of [["id_devis", "devis"], ["id_facture", "factures"], ["id_commande", "commandes_fournisseurs"], ["id_achat", "achats"], ["id_contact", "contacts"], ["id_mission", "missions"]] as const) if (e[champ]) return `/admin/${base}/${e[champ]}`;
   return `/admin/evenements/${e.id}`;
 }
 function lie(e: Ev): string {
