@@ -2,7 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, FileText } from "lucide-react";
-import { Input, Label, Select, Textarea, cn, formatDateCourte, toast } from "@crm/ui";
+import { Input, Label, Select, Textarea, cn, formatDateCourte, formatEuros, toast } from "@crm/ui";
 import { pb, messageErreur } from "../lib/pb";
 import type { Champ, Definition } from "./definitions";
 import { depuisParis, versParis } from "./dates";
@@ -40,7 +40,7 @@ function ChampFiche({ c, r }: { c: Champ; r: Enr }) {
   const aide = c.aide ? <p id={`${id}-aide`} className="text-xs leading-snug text-texte-3">{c.aide}</p> : null;
   const desc = c.aide ? `${id}-aide` : undefined;
   const etiquette = "text-[13px] font-medium text-texte-2";
-  if (c.type === "lecture") return <div className="flex flex-col gap-1.5"><span className={etiquette}>{c.label}</span><span className="chiffres flex min-h-9 items-center text-sm text-texte">{/^\d{4}-\d{2}-\d{2}/.test(String(v)) ? formatDateCourte(v) : String(v || "—")}</span></div>;
+  if (c.type === "lecture") return <div className="flex flex-col gap-1.5"><span className={etiquette}>{c.label}</span><span className="chiffres flex min-h-9 items-center text-sm text-texte">{c.format === "euros" ? formatEuros(Number(v) || 0) : /^\d{4}-\d{2}-\d{2}/.test(String(v)) ? formatDateCourte(v) : String(v || "—")}</span></div>;
   if (c.type === "fichier" && !c.depot) return <div className="flex flex-col gap-1.5"><span className={etiquette}>{c.label}</span><div className="flex min-h-9 items-center"><LienFichier r={r} nom={c.nom} /></div></div>;
   if (c.type === "fichier") return (
     <div className="flex flex-col gap-1.5">

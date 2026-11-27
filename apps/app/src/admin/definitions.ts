@@ -5,6 +5,8 @@ export type Champ = {
   nom: string;
   label: string;
   type: "texte" | "long" | "email" | "nombre" | "euros" | "date" | "case" | "choix" | "choix-multiple" | "date-heure" | "lien" | "fichier" | "lecture";
+  /** Champ en lecture : affichage en euros. */
+  format?: "euros";
   options?: string[];
   lien?: { collection: string; libelle: string; filtre?: string };
   aide?: string;
@@ -171,7 +173,7 @@ export const DEFINITIONS: Record<string, Definition> = {
       { nom: "reference", label: "Référence", type: "lecture", aide: "Attribuée à la commande." }, { nom: "statut", label: "Statut", type: "lecture" },
       { nom: "id_fournisseur", label: "Fournisseur", type: "lien", lien: { collection: "fournisseurs", libelle: "nom" } },
       { nom: "date_commande", label: "Commandée le", type: "lecture" }, { nom: "date_livraison_prevue", label: "Livraison prévue", type: "date" },
-      { nom: "montant_ht", label: "Montant HT", type: "lecture" }, { nom: "montant_tva", label: "TVA", type: "lecture" }, { nom: "montant_ttc", label: "Montant TTC", type: "lecture" },
+      { nom: "montant_ht", label: "Montant HT", type: "lecture", format: "euros" }, { nom: "montant_tva", label: "TVA", type: "lecture", format: "euros" }, { nom: "montant_ttc", label: "Montant TTC", type: "lecture", format: "euros" },
       { nom: "fichier", label: "Bon de commande (PDF)", type: "fichier" }, { nom: "date_envoi", label: "Envoyée le", type: "lecture" },
       { nom: "notes", label: "Notes", type: "long" },
     ],
@@ -189,7 +191,7 @@ export const DEFINITIONS: Record<string, Definition> = {
       { nom: "id_fournisseur", label: "Fournisseur", type: "lien", lien: { collection: "fournisseurs", libelle: "nom" } },
       { nom: "id_categorie", label: "Catégorie", type: "lien", lien: { collection: "categories", libelle: "nom" } },
       { nom: "montant_ht", label: "Montant HT", type: "euros", aide: "Saisie à la main, ou calculée depuis les lignes" }, { nom: "montant_tva", label: "TVA", type: "euros" }, { nom: "montant_ttc", label: "Montant TTC", type: "euros" },
-      { nom: "statut", label: "Statut", type: "lecture" }, { nom: "montant_regle", label: "Montant réglé", type: "lecture" },
+      { nom: "statut", label: "Statut", type: "lecture" }, { nom: "montant_regle", label: "Montant réglé", type: "lecture", format: "euros" },
       { nom: "justificatif", label: "Justificatif (PDF ou image)", type: "fichier", depot: true, aide: "PDF, JPG ou PNG, 10 Mo maximum. Un nouveau fichier remplace l’ancien." }, { nom: "notes", label: "Notes", type: "long" },
     ],
     creation: true,

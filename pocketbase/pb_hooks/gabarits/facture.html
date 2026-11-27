@@ -12,12 +12,12 @@
   html, body { margin: 0; }
   .page { width: 210mm; min-height: calc(297mm - 12mm); background: #fff; color: #0f1115; font-family: "Work Sans", sans-serif; font-size: 12px; line-height: 1.42; display: flex; flex-direction: column; }
   h1, h2 { font-family: "Space Grotesk", sans-serif; margin: 0; }
-  h1 { font-size: 34px; font-weight: 700; letter-spacing: -.7px; line-height: 1; }
+  h1 { font-size: 34px; font-weight: 700; letter-spacing: -.7px; line-height: 1; white-space: nowrap; }
   h2 { font-size: 14.5px; font-weight: 700; margin: 0 0 5px; }
   .lab, .mono { font-family: "IBM Plex Mono", monospace; font-weight: 500; }
   .lab { font-size: 10.5px; letter-spacing: .4px; color: #5b616b; margin-bottom: 3px; }
-  .tete { background: #0f1115; color: #f2f4f0; padding: 26px 44px 20px; display: flex; justify-content: space-between; align-items: flex-end; }
-  .logo { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 30px; line-height: 1; }
+  .tete { background: #0f1115; color: #f2f4f0; padding: 26px 44px 20px; display: flex; justify-content: space-between; align-items: flex-end; gap: 24px; }
+  .logo { font-family: "Space Grotesk", sans-serif; font-weight: 700; font-size: 30px; line-height: 1; white-space: nowrap; max-width: 300px; overflow: hidden; text-overflow: ellipsis; }
   .citron { color: #c8f135; }
   .corps { padding: 20px 44px 0; flex: 1; }
   .parties { display: flex; gap: 17px; }

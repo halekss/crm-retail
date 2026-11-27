@@ -27,7 +27,8 @@ const MENU: { groupe: string; entrees: [string, string, LucideIcon][] }[] = [
   { groupe: "Pilotage", entrees: [["", "Tableau de bord", Gauge], ["mission-control", "Mission control", Radar], ["agenda", "Agenda", CalendarDays], ["taches", "Tâches", ListChecks], ["relances", "Relances", CalendarClock], ["leads", "Leads à traiter", Inbox], ["rattachements", "Rattachements", Link2]] },
   { groupe: "Clients", entrees: [["pipeline", "Pipeline clients", KanbanSquare], ["clients", "Clients", Building2], ["contacts", "Contacts", UserRound], ["echanges", "Échanges", MessagesSquare]] },
   { groupe: "Ventes", entrees: [["devis", "Devis", FileText], ["factures", "Factures", Receipt], ["missions", "Missions", Layers], ["prestations", "Catalogue", Package]] },
-  { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["commandes_fournisseurs", "Commandes fournisseurs", ClipboardList], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["categories", "Catégories", BarChart3], ["taux_urssaf", "Taux URSSAF", Percent]] },
+  { groupe: "Achats", entrees: [["commandes_fournisseurs", "Commandes", ClipboardList], ["achats", "Factures fournisseurs", ShoppingCart], ["fournisseurs", "Fournisseurs", Truck], ["categories", "Catégories", BarChart3]] },
+  { groupe: "Argent", entrees: [["chiffres", "Chiffres", ChartColumnBig], ["registres", "Registres", BookOpen], ["taux_urssaf", "Taux URSSAF", Percent]] },
   { groupe: "Réglages", entrees: [["comptes", "Comptes clients", UsersRound], ["emetteur", "Émetteur", IdCard], ["journal", "Journal", ScrollText]] },
 ];
 
@@ -287,15 +288,15 @@ function ActionsCommande({ r, recharger }: { r: Record<string, any>; recharger: 
           <h2 id="titre-reception" className="text-xs font-medium tracking-[1px] text-texte-2 uppercase">Réception</h2>
           {items.length === 0 ? <p className="mt-2 text-sm text-texte-3">Aucun article.</p> : (
             <div className="mt-3 overflow-x-auto">
-              <table className="w-full min-w-[560px] border-collapse text-sm">
+              <table className="w-full border-collapse text-sm">
                 <thead><tr className="text-left text-[13px] font-medium text-texte-2">
-                  <th scope="col" className="p-1.5">Désignation</th><th scope="col" className="p-1.5 text-right">Commandé</th><th scope="col" className="p-1.5 text-right">Déjà reçu</th><th scope="col" className="p-1.5 text-right">Reçu au total</th>
+                  <th scope="col" className="p-1.5">Désignation</th><th scope="col" className="p-1.5 text-right max-sm:hidden">Commandé</th><th scope="col" className="p-1.5 text-right max-sm:hidden">Déjà reçu</th><th scope="col" className="p-1.5 text-right">Reçu au total</th>
                 </tr></thead>
                 <tbody>{items.map((l) => (
                   <tr key={l.id} className="border-t border-filet align-middle">
-                    <td className="whitespace-pre-line p-1.5">{l.designation}</td>
-                    <td className="chiffres p-1.5 text-right">{l.quantite}</td>
-                    <td className="chiffres p-1.5 text-right">{Number(l.quantite_recue) || 0}</td>
+                    <td className="whitespace-pre-line p-1.5">{l.designation}<span className="mt-0.5 block text-xs text-texte-3 sm:hidden">Commandé {l.quantite} · déjà reçu {Number(l.quantite_recue) || 0}</span></td>
+                    <td className="chiffres p-1.5 text-right max-sm:hidden">{l.quantite}</td>
+                    <td className="chiffres p-1.5 text-right max-sm:hidden">{Number(l.quantite_recue) || 0}</td>
                     <td className="p-1.5 text-right"><Input type="number" min={0} step="any" aria-label={`Reçu au total : ${l.designation}`} value={recu[l.id] ?? String(l.quantite)} onChange={(e) => setRecu({ ...recu, [l.id]: e.target.value })} className={cn(CHAMP, "chiffres ml-auto w-24 text-right")} /></td>
                   </tr>
                 ))}</tbody>
