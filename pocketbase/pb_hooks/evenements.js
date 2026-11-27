@@ -26,6 +26,9 @@ function regles(app) {
   for (const c of chercher(app, "commandes_fournisseurs", '(statut = "Commandée" || statut = "Reçue partiellement") && date_livraison_prevue != "" && date_livraison_prevue < {:jour}', { jour: `${jour} 00:00:00.000Z` })) {
     taches.push({ cle: `commande_en_retard:${c.id}`, titre: `Relancer le fournisseur : commande ${c.getString("reference")} pas encore livrée`, id_commande: c.id, debut: jour });
   }
+  for (const p of chercher(app, "prestations", 'type = "Produit" && seuil_alerte > 0 && stock_actuel <= seuil_alerte')) {
+    taches.push({ cle: `reappro:${p.id}`, titre: `Réapprovisionner « ${p.getString("nom")} » (stock : ${p.getFloat("stock_actuel")})`, id_prestation: p.id, debut: jour });
+  }
   for (const e of chercher(app, "echanges", 'relance_faite = false && date_prochaine_action != "" && date_prochaine_action <= {:fin}', { fin: `${jour} 23:59:59.999Z` })) {
     const date = e.getString("date_prochaine_action").slice(0, 10);
     taches.push({ cle: `relance:${e.id}:${date}`, titre: e.getString("prochaine_action") || "Relancer le contact", id_contact: e.getString("id_contact"), id_mission: e.getString("id_mission"), debut: date });
@@ -50,7 +53,7 @@ function synchroniser(app) {
     r.set("origine", "Automatique");
     r.set("declencheur", t.cle);
     r.set("debut", `${t.debut} 00:00:00.000Z`);
-    for (const champ of ["id_devis", "id_facture", "id_achat", "id_commande", "id_client", "id_contact", "id_mission"]) if (t[champ]) r.set(champ, t[champ]);
+    for (const champ of ["id_devis", "id_facture", "id_achat", "id_commande", "id_prestation", "id_client", "id_contact", "id_mission"]) if (t[champ]) r.set(champ, t[champ]);
     app.save(r);
     crees++;
   }

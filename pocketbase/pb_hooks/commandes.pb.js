@@ -74,8 +74,10 @@ routerAdd("POST", "/api/admin/commandes_fournisseurs/{id}/recevoir", (e) => {
       if (!(l.id in quantites)) continue;
       const q = Number(quantites[l.id]);
       if (!(q >= 0) || q > l.getFloat("quantite") + 1e-9) throw new BadRequestError(`Quantité reçue invalide pour « ${l.getString("designation")} » (entre 0 et ${l.getFloat("quantite")}).`);
+      const delta = q - l.getFloat("quantite_recue");
       l.set("quantite_recue", q);
       tx.saveNoValidate(l);
+      require(`${__hooks}/stock.js`).mouvement(tx, { id_prestation: l.getString("id_prestation"), quantite: delta, type: "Réception", id_commande: c.id, motif: `${delta < 0 ? "Correction de la réception" : "Réception"} ${c.getString("reference")}`, auteur: e.auth.email() });
     }
     const x = tx.findRecordById("commandes_fournisseurs", c.id);
     x.set("statut", cmd.statutReception(require(`${__hooks}/lignes.js`).de(tx, "commandes_fournisseurs", c.id)));
