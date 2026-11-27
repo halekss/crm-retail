@@ -18,7 +18,7 @@ const entreprise = (e: Rec) => {
 };
 /** Fiche liée la plus précise : devis, facture, mission, entreprise, contact. */
 const lienFiche = (e: Rec) =>
-  e.id_devis ? `/admin/devis/${e.id_devis}` : e.id_facture ? `/admin/factures/${e.id_facture}` : e.id_mission ? `/admin/missions/${e.id_mission}`
+  e.id_devis ? `/admin/devis/${e.id_devis}` : e.id_facture ? `/admin/factures/${e.id_facture}` : e.id_commande ? `/admin/commandes_fournisseurs/${e.id_commande}` : e.id_achat ? `/admin/achats/${e.id_achat}` : e.id_mission ? `/admin/missions/${e.id_mission}`
   : e.id_client ? `/admin/clients/${e.id_client}` : e.id_contact ? `/admin/contacts/${e.id_contact}` : "";
 
 async function charger() {
