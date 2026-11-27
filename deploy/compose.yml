@@ -1,0 +1,58 @@
+# Déploiement d'une instance : un serveur, tout en conteneurs. Réglages et secrets dans deploy/.env (jamais commité, chmod 600).
+# Lancer : docker compose --env-file .env up -d --build    (depuis le dossier deploy/)
+name: crm
+services:
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    ports: ["${PORT_HTTP:-80}:80", "${PORT_HTTPS:-443}:443"]
+    environment: { DOMAINE: "${DOMAINE}", SOUS_DOMAINE_APP: "${SOUS_DOMAINE_APP:-app}", CADDY_TLS: "${CADDY_TLS}" }
+    volumes:
+      - ./caddy:/etc/caddy:ro
+      - app:/srv/app:ro
+      - caddy_donnees:/data
+    depends_on: [pocketbase, web]
+
+  pocketbase:
+    build: { context: .., dockerfile: deploy/pocketbase/Dockerfile }
+    restart: unless-stopped
+    # Console d'administration de PocketBase seulement depuis le serveur (tunnel SSH), jamais publiée.
+    ports: ["127.0.0.1:${PORT_PB:-8090}:8090"]
+    # Seulement ce dont PocketBase a besoin (pas la phrase des sauvegardes).
+    environment:
+      APP_URL: "${APP_URL}"
+      SMTP_HOTE: "${SMTP_HOTE}"
+      SMTP_PORT: "${SMTP_PORT}"
+      SMTP_TLS: "${SMTP_TLS:-}"
+      SMTP_UTILISATEUR: "${SMTP_UTILISATEUR:-}"
+      SMTP_MOT_DE_PASSE: "${SMTP_MOT_DE_PASSE:-}"
+      SMTP_EXPEDITEUR: "${SMTP_EXPEDITEUR}"
+      SMTP_NOM: "${SMTP_NOM:-}"
+      PB_PRODUCTION: "1"
+      PB_DERRIERE_PROXY: "1"
+      GOTENBERG_URL: http://gotenberg:3000
+    volumes: [pocketbase_donnees:/pb/pb_data]
+
+  gotenberg:
+    image: gotenberg/gotenberg:8.25
+    restart: unless-stopped
+    command: ["gotenberg", "--chromium-disable-javascript=true", "--chromium-allow-list=file:///tmp/.*", "--api-timeout=60s"]
+
+  web:
+    build:
+      context: ..
+      dockerfile: deploy/web/Dockerfile
+      args: { VITE_SITE_URL: "${SITE_URL:-}", VITE_APP_URL: "${APP_URL}" }
+    restart: "no"
+    volumes: [app:/srv/app]
+    depends_on: [pocketbase]
+
+  sauvegarde:
+    build: { context: ., dockerfile: sauvegarde/Dockerfile }
+    restart: unless-stopped
+    environment: { SAUVEGARDE_PHRASE: "${SAUVEGARDE_PHRASE}", GARDER_JOURS: "14", HEURE: "${HEURE_SAUVEGARDE:-03}" }
+    volumes:
+      - pocketbase_donnees:/donnees/pocketbase:ro
+      - ${DOSSIER_SAUVEGARDES:-./sauvegardes}:/sauvegardes
+
+volumes: { app: {}, caddy_donnees: {}, pocketbase_donnees: {} }

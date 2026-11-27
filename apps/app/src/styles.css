@@ -1,0 +1,32 @@
+@import "@crm/ui/theme.css";
+@source "../../../packages/ui/src";
+
+/* Jetons de l'admin « Pupitre » (DESIGN.md à la racine du dépôt). Le site public garde la charte de theme.css. */
+@theme {
+  --color-fond: #0b0c0e;
+  --color-panneau: #121418;
+  --color-releve: #171a1f;
+  --color-filet: #1d2128;
+  --color-filet-faible: #1a1d22;
+  --color-eteint: #1b1f25;
+  --color-contour: #2a2f38;
+  --color-texte: #f2f4f0;
+  --color-texte-2: #a3a9b3;
+  --color-texte-3: #7c828c;
+  --color-citron-sourd: #6f8a22;
+  --color-sur-citron: #0f1115;
+  --color-corail-texte: #ff8a70;
+  --ease-pupitre: cubic-bezier(.2, .8, .2, 1);
+}
+
+@layer base {
+  .admin { background: var(--color-fond); color: var(--color-texte); font-size: 14px; line-height: 1.45; }
+  .admin :focus-visible { outline: 2px solid var(--color-citron); outline-offset: 2px; }
+  .chiffres { font-variant-numeric: tabular-nums; }
+}
+
+@layer utilities {
+  /* Segments qui s'allument de bas en haut (ou de gauche à droite) au premier affichage. */
+  @keyframes allumage { from { opacity: 0; } to { opacity: 1; } }
+  .segment-allume { animation: allumage 160ms var(--ease-pupitre) both; }
+}

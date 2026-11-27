@@ -1,0 +1,74 @@
+# Proxy HTTPS d'une instance. Domaine et mode des certificats viennent de .env (DOMAINE, SOUS_DOMAINE_APP, CADDY_TLS).
+# CADDY_TLS = une adresse e-mail en production (certificats Let's Encrypt), « internal » pour un essai local.
+{
+	admin off
+	# Le blocage des routes fermées passe avant tout le reste (sinon les blocs handle le précèdent).
+	order respond before handle
+	servers {
+		# Adresse réelle du visiteur transmise à PocketBase (limites de débit par IP).
+		trusted_proxies static private_ranges
+	}
+}
+
+(entetes) {
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self'; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests"
+		-Server
+	}
+}
+
+# Parties de l'API jamais publiées : console et comptes techniques de PocketBase, réglages, sauvegardes, journaux.
+(api_fermee) {
+	@ferme path /_/* /_ /api/collections/_superusers/* /api/collections/pbc_3142635823/* /api/settings* /api/backups* /api/logs* /api/crons* /api/collections /api/collections/*/import
+	respond @ferme 404
+}
+
+www.{$DOMAINE} {
+	tls {$CADDY_TLS}
+	redir https://{$DOMAINE}{uri} permanent
+}
+
+# Domaine principal : pas de site, renvoi vers l'application.
+{$DOMAINE} {
+	tls {$CADDY_TLS}
+	redir https://{$SOUS_DOMAINE_APP}.{$DOMAINE}{uri}
+}
+
+# Espace client et admin : l'application et l'API PocketBase (droits vérifiés par PocketBase).
+{$SOUS_DOMAINE_APP}.{$DOMAINE} {
+	tls {$CADDY_TLS}
+	import entetes
+	header X-Robots-Tag "noindex, nofollow"
+	encode zstd gzip
+	import api_fermee
+	# Liste des routes autorisées (plus sûre qu'une liste d'interdits : un identifiant de collection comme
+	# pbc_3142635823 pour _superusers ne passe pas). Tout le reste de /api renvoie 404.
+	# Admin : ni mot de passe oublié (sinon la boîte mail seule suffirait, le code y arrive aussi) ni prolongation
+	# du jeton de 2 h. Un mot de passe admin perdu se change dans la console PocketBase, par le tunnel SSH.
+	@api_app path_regexp ^/api/(collections/(comptes_clients|comptes_admin|clients|contacts|echanges|devis|missions|prestations|lignes|factures|paiements|achats|fournisseurs|categories|taux_urssaf|evenements|emetteur|journal)/(records|records/[a-z0-9]{15})|collections/comptes_clients/(auth-with-password|request-password-reset|confirm-password-reset)|collections/comptes_admin/(auth-with-password|auth-with-otp|request-otp)|files/token|files/[a-z_]+/[a-z0-9]{15}/[^/]+|admin/.+|interne/(devis|factures)/[a-z0-9]{15}/pdf|public/.+|health)$
+	handle @api_app {
+		request_body {
+			max_size 12MB
+		}
+		reverse_proxy pocketbase:8090
+	}
+	handle /api/* {
+		respond 404
+	}
+	handle {
+		root * /srv/app
+		@immuable path /assets/*
+		header @immuable Cache-Control "public, max-age=31536000, immutable"
+		try_files {path} /index.html
+		file_server {
+			hide .*
+		}
+	}
+}

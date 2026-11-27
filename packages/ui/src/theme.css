@@ -1,0 +1,82 @@
+/* Charte graphique : variables du thème. */
+@import "tailwindcss";
+
+@font-face { font-family: "Space Grotesk"; src: url("../fonts/SpaceGrotesk-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "Space Grotesk"; src: url("../fonts/SpaceGrotesk-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Work Sans"; src: url("../fonts/WorkSans-Regular.woff2") format("woff2"); font-weight: 400; font-display: swap; }
+@font-face { font-family: "Work Sans"; src: url("../fonts/WorkSans-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../fonts/IBMPlexMono-Medium.woff2") format("woff2"); font-weight: 500; font-display: swap; }
+@font-face { font-family: "IBM Plex Mono"; src: url("../fonts/IBMPlexMono-Bold.woff2") format("woff2"); font-weight: 700; font-display: swap; }
+
+@theme {
+  --color-graphite: #0f1115;
+  --color-carte: #181b21;
+  --color-ardoise: #2a2f38;
+  --color-principal: #f2f4f0;
+  --color-secondaire: #a3a9b3;
+  --color-citron: #c8f135;
+  --color-corail: #ff6b4a;
+
+  --font-titres: "Space Grotesk", Arial, sans-serif;
+  --font-texte: "Work Sans", Arial, sans-serif;
+  --font-mono: "IBM Plex Mono", Arial, sans-serif;
+  --font-sans: var(--font-texte);
+
+  --radius-bouton: 6px;
+  --radius-carte: 12px;
+
+  /* Noms attendus par les composants shadcn */
+  --color-background: var(--color-graphite);
+  --color-foreground: var(--color-principal);
+  --color-card: var(--color-carte);
+  --color-card-foreground: var(--color-principal);
+  --color-popover: var(--color-carte);
+  --color-popover-foreground: var(--color-principal);
+  --color-primary: var(--color-citron);
+  --color-primary-foreground: var(--color-graphite);
+  --color-secondary: var(--color-ardoise);
+  --color-secondary-foreground: var(--color-principal);
+  --color-muted: var(--color-carte);
+  --color-muted-foreground: var(--color-secondaire);
+  --color-accent: var(--color-ardoise);
+  --color-accent-foreground: var(--color-principal);
+  --color-destructive: var(--color-corail);
+  --color-border: var(--color-ardoise);
+  --color-input: var(--color-ardoise);
+  --color-ring: var(--color-citron);
+}
+
+:root {
+  --taille-h1: 61px; --taille-h2: 39px; --taille-h3: 25px;
+  --taille-texte: 18px; --taille-texte-grand: 20px;
+  --padding-section: 128px; --container-max: 1200px; --marge-laterale: 24px;
+}
+@media (max-width: 767px) {
+  :root {
+    --taille-h1: 40px; --taille-h2: 30px; --taille-h3: 22px;
+    --taille-texte: 16px; --taille-texte-grand: 17px; --padding-section: 64px;
+  }
+}
+
+@layer base {
+  html { color-scheme: dark; }
+  body {
+    margin: 0; background: var(--color-graphite); color: var(--color-principal);
+    font-family: var(--font-texte); font-size: var(--taille-texte); line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3 { font-family: var(--font-titres); margin: 0; }
+  h1 { font-size: var(--taille-h1); letter-spacing: -1.5px; font-weight: 700; line-height: 1.1; }
+  h2 { font-size: var(--taille-h2); letter-spacing: -1px; font-weight: 700; line-height: 1.15; }
+  h3 { font-size: var(--taille-h3); letter-spacing: -.5px; font-weight: 500; line-height: 1.25; }
+  p { margin: 0; }
+  a { color: inherit; }
+  :focus-visible { outline: 2px solid var(--color-citron); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { transition-duration: 0s !important; animation-duration: 0s !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer utilities {
+  .sr-only-focusable:not(:focus) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}

@@ -1,0 +1,61 @@
+// Tâches automatiques (déclencheurs façon Dolibarr), chargé avec require(`${__hooks}/evenements.js`).
+// Chaque règle donne : les fiches qui demandent une action, et pour chacune une clé unique (« declencheur »).
+// La synchronisation crée la tâche manquante, et clôt (« Faite ») la tâche automatique dont la situation est réglée.
+
+function aujourdhui() {
+  return new Date(Date.now() + 3600 * 1000).toISOString().slice(0, 10); // jour à Paris, à une heure près
+}
+
+function chercher(app, collection, filtre, params) {
+  try { return app.findRecordsByFilter(collection, filtre, "", 0, 0, params || {}); } catch (_) { return []; }
+}
+
+/** Les règles. `cles` : clés encore actives ; `taches` : tâches à créer (une par clé). */
+function regles(app) {
+  const jour = aujourdhui();
+  const taches = [];
+  for (const d of chercher(app, "devis", 'statut_validation = "À vérifier"')) {
+    taches.push({ cle: `devis_a_verifier:${d.id}`, titre: `Vérifier le devis ${d.getString("reference") || d.getString("code")}`, id_devis: d.id, id_client: d.getString("id_client"), id_contact: d.getString("id_contact"), debut: jour });
+  }
+  for (const f of chercher(app, "factures", 'statut = "Envoyée" && type != "Avoir" && date_echeance != "" && date_echeance < {:jour}', { jour: `${jour} 00:00:00.000Z` })) {
+    taches.push({ cle: `facture_en_retard:${f.id}`, titre: `Relancer la facture ${f.getString("reference")}`, id_facture: f.id, id_client: f.getString("id_client"), id_contact: f.getString("id_contact"), debut: jour });
+  }
+  for (const e of chercher(app, "echanges", 'relance_faite = false && date_prochaine_action != "" && date_prochaine_action <= {:fin}', { fin: `${jour} 23:59:59.999Z` })) {
+    const date = e.getString("date_prochaine_action").slice(0, 10);
+    taches.push({ cle: `relance:${e.id}:${date}`, titre: e.getString("prochaine_action") || "Relancer le contact", id_contact: e.getString("id_contact"), id_mission: e.getString("id_mission"), debut: date });
+  }
+  return taches;
+}
+
+/** Crée les tâches manquantes et clôt celles qui ne sont plus d'actualité. Renvoie le bilan. */
+function synchroniser(app) {
+  const taches = regles(app);
+  const actives = new Set(taches.map((t) => t.cle));
+  const col = app.findCollectionByNameOrId("evenements");
+  let crees = 0, closes = 0;
+  for (const t of taches) {
+    let existe = null;
+    try { existe = app.findFirstRecordByData("evenements", "declencheur", t.cle); } catch (_) {}
+    if (existe) continue;
+    const r = new Record(col);
+    r.set("titre", t.titre.slice(0, 200));
+    r.set("type", "Tâche");
+    r.set("etat", "À faire");
+    r.set("origine", "Automatique");
+    r.set("declencheur", t.cle);
+    r.set("debut", `${t.debut} 00:00:00.000Z`);
+    for (const champ of ["id_devis", "id_facture", "id_client", "id_contact", "id_mission"]) if (t[champ]) r.set(champ, t[champ]);
+    app.save(r);
+    crees++;
+  }
+  for (const r of chercher(app, "evenements", 'origine = "Automatique" && etat = "À faire"')) {
+    if (actives.has(r.getString("declencheur"))) continue;
+    r.set("etat", "Faite");
+    r.set("date_faite", new DateTime().string());
+    app.save(r);
+    closes++;
+  }
+  return { crees, closes };
+}
+
+module.exports = { synchroniser, regles, aujourdhui };

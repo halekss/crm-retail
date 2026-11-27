@@ -1,0 +1,4 @@
+#!/bin/sh
+# Analyse des secrets avant chaque envoi vers GitHub (gitleaks). Bloque l'envoi si un secret est trouvé.
+command -v gitleaks >/dev/null || { echo "gitleaks absent : installez-le avant de pousser."; exit 1; }
+gitleaks git --no-banner --redact . || { echo "Secret détecté : envoi bloqué."; exit 1; }

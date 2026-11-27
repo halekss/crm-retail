@@ -1,0 +1,14 @@
+# Base PocketBase du projet crm-retail en local (port 8098). Réglages dans ~/ProjetsWSL/crm-retail/.env.local (jamais commité).
+# Installer une fois : systemctl --user link ~/ProjetsWSL/crm-retail/services/pocketbase-crm-retail.service
+# Puis : systemctl --user enable --now pocketbase-crm-retail
+[Unit]
+Description=PocketBase crm-retail (version serveur, local)
+
+[Service]
+EnvironmentFile=%h/ProjetsWSL/crm-retail/.env.local
+WorkingDirectory=%h/ProjetsWSL/crm-retail/pocketbase
+ExecStart=%h/pocketbase/pocketbase serve --automigrate=false --http=127.0.0.1:8098 --dir=%h/ProjetsWSL/crm-retail/pocketbase/pb_data --migrationsDir=%h/ProjetsWSL/crm-retail/pocketbase/pb_migrations --hooksDir=%h/ProjetsWSL/crm-retail/pocketbase/pb_hooks
+Restart=on-failure
+
+[Install]
+WantedBy=default.target
