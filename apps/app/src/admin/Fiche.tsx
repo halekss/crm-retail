@@ -133,7 +133,8 @@ export function Fiche({ def, slug, extra }: { def: Definition; slug: string; ext
       {!nouveau && extra && <div className="flex flex-col gap-4 border-b border-filet px-6 py-4 empty:hidden">{extra(enr, () => r.refetch())}</div>}
       {def.champs.length > 0 && (
         <form id="fiche" onSubmit={enregistrer} className="grid max-w-[1100px] gap-x-6 gap-y-5 px-6 py-5 sm:grid-cols-2" key={enr.updated ?? "nouveau"}>
-          {def.champs.map((c) => <ChampFiche key={c.nom} c={c} r={enr} />)}
+          {/* À la création, rien à montrer des champs que seul le serveur remplit (référence, statut, PDF…). */}
+          {def.champs.filter((c) => !nouveau || (c.type !== "lecture" && (c.type !== "fichier" || c.depot))).map((c) => <ChampFiche key={c.nom} c={c} r={enr} />)}
           <div className="sm:col-span-2"><Bouton ton="plein" type="submit" disabled={envoi}>{envoi ? "Enregistrement…" : nouveau ? "Créer" : "Enregistrer"}</Bouton></div>
         </form>
       )}

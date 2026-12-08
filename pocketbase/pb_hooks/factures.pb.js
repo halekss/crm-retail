@@ -1,7 +1,8 @@
 /// <reference path="../pb_data/types.d.ts" />
-// Factures (premier jet, sans mentions légales ni Factur-X) : acompte et solde créés depuis un devis validé,
+// Factures : facture directe (créée à la main), acompte et solde créés depuis un devis validé,
 // envoi par mail depuis le CRM (PDF Gotenberg joint),
 // paiement noté sur la facture, annulation par avoir. Une facture qui n'est plus en brouillon ne se modifie plus.
+// Mentions légales contrôlées à l'envoi (factures.js, mentionsManquantes) : pas de Factur-X pour l'instant.
 
 // Créer la facture d'acompte ou de solde d'un devis validé. Le solde déduit les acomptes déjà facturés.
 routerAdd("POST", "/api/admin/devis/{id}/facturer", (e) => {
@@ -35,6 +36,8 @@ routerAdd("POST", "/api/admin/devis/{id}/facturer", (e) => {
     r.set("id_devis", d.id);
     r.set("date_facture", f.jour(0));
     r.set("date_echeance", f.jour(30));
+    const pro = f.clientPro(tx, r);
+    if (pro) r.set("adresse_livraison", pro.getString("adresse_livraison"));
     for (const [k, v] of Object.entries(montants)) r.set(k, v);
     tx.save(r);
     require(`${__hooks}/lignes.js`).depuisDevis(tx, r, d, acomptes);
@@ -55,6 +58,9 @@ routerAdd("POST", "/api/admin/factures/{id}/envoyer", (e) => {
   if (!contact.getString("email")) throw new BadRequestError("Le destinataire n'a pas d'adresse e-mail.");
   e.app.runInTransaction((tx) => {
     const x = tx.findRecordById("factures", r.id);
+    if (!x.getString("categorie_operation")) x.set("categorie_operation", f.categorieDeduite(tx, x));
+    const manque = f.mentionsManquantes(tx, x);
+    if (manque.length) throw new BadRequestError(`Mentions obligatoires manquantes : ${manque.join(", ")}.`);
     f.numeroter(tx, x);
     tx.save(x);
     const pdf = f.pdf(tx, x);
@@ -112,7 +118,7 @@ routerAdd("POST", "/api/admin/factures/{id}/avoir", (e) => {
     avoir = new Record(tx.findCollectionByNameOrId("factures"));
     avoir.set("type", "Avoir");
     avoir.set("statut", "Brouillon");
-    for (const champ of ["id_client", "id_contact", "id_mission", "id_devis"]) avoir.set(champ, origine.getString(champ));
+    for (const champ of ["id_client", "id_contact", "id_mission", "id_devis", "categorie_operation", "adresse_livraison", "date_livraison", "ref_commande_client"]) avoir.set(champ, origine.getString(champ));
     avoir.set("id_facture_origine", origine.id);
     avoir.set("date_facture", f.jour(0));
     for (const k of ["montant_ht", "montant_tva", "montant_ttc"]) avoir.set(k, -origine.getFloat(k));
@@ -124,6 +130,21 @@ routerAdd("POST", "/api/admin/factures/{id}/avoir", (e) => {
   o.journaliser(e.app, "facture : annulée par avoir", origine.getString("reference"), "", e.auth.email());
   return e.json(200, { id: avoir.id });
 }, $apis.requireAuth("comptes_admin"));
+
+// Facture directe créée depuis l'interface : toujours un brouillon de type « Facture », sans numéro. Le reste (statut,
+// numéro, PDF, paiements) ne s'écrit que par les routes ci-dessus. Dates et adresse de livraison préremplies.
+onRecordCreateRequest((e) => {
+  if (!e.hasSuperuserAuth()) {
+    const f = require(`${__hooks}/factures.js`);
+    const r = e.record;
+    for (const [k, v] of Object.entries({ type: "Facture", statut: "Brouillon", numero_facture: 0, reference: "", id_facture_origine: "", montant_regle: 0, niveau_relance: 0, date_envoi: "", date_paiement: "", mode_paiement: "", date_derniere_relance: "" })) r.set(k, v);
+    if (!r.getString("date_facture")) r.set("date_facture", f.jour(0));
+    if (!r.getString("date_echeance")) r.set("date_echeance", f.jour(30));
+    const pro = f.clientPro(e.app, r);
+    if (pro && !r.getString("adresse_livraison")) r.set("adresse_livraison", pro.getString("adresse_livraison"));
+  }
+  e.next();
+}, "factures");
 
 // Une facture numérotée (envoi demandé ou fait) est figée pour l'interface : seules les notes restent modifiables,
 // et elle ne se supprime plus. (Les routes ci-dessus écrivent côté serveur ; un superutilisateur n'est pas concerné.)

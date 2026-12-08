@@ -40,6 +40,9 @@ export async function demarrerBanc(env: Record<string, string> = {}): Promise<Ba
   const admin = new PocketBase(url);
   admin.autoCancellation(false);
   await admin.collection("_superusers").authWithPassword(SUPER.email, SUPER.password);
+  // Émetteur complet (mentions exigées à l'envoi des factures) ; tests/facture-directe.test.ts teste la fiche vide.
+  const [em] = await admin.collection("emetteur").getFullList();
+  if (em) await admin.collection("emetteur").update(em.id, { nom: "Émetteur de test", siren: "123456789", adresse: "1 rue des Tests, 75000 Paris", numero_tva: "FR12123456789" });
   return {
     url, admin, mails: smtp.mails,
     arreter: async () => { proc.kill(); await smtp.arreter(); rmSync(dossier, { recursive: true, force: true }); },
