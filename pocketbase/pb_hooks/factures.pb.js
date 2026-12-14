@@ -56,9 +56,11 @@ routerAdd("POST", "/api/admin/factures/{id}/envoyer", (e) => {
   if (!r.getString("id_contact")) throw new BadRequestError("Cette facture n'a pas de destinataire.");
   const contact = e.app.findRecordById("contacts", r.getString("id_contact"));
   if (!contact.getString("email")) throw new BadRequestError("Le destinataire n'a pas d'adresse e-mail.");
+  let refOrigine = "";
   e.app.runInTransaction((tx) => {
     const x = tx.findRecordById("factures", r.id);
     if (!x.getString("id_client")) x.set("id_client", contact.getString("id_client"));
+    f.daterAEnvoi(x);
     if (!x.getString("categorie_operation")) x.set("categorie_operation", f.categorieDeduite(tx, x));
     const manque = f.mentionsManquantes(tx, x);
     if (manque.length) throw new BadRequestError(`Mentions obligatoires manquantes : ${manque.join(", ")}.`);
@@ -70,10 +72,20 @@ routerAdd("POST", "/api/admin/factures/{id}/envoyer", (e) => {
     x.set("date_envoi", o.maintenant());
     tx.save(x);
     require(`${__hooks}/stock.js`).depuisFacture(tx, x);
+    // L'avoir annule sa facture d'origine au moment où il est émis (numéroté et envoyé), pas avant.
+    let origine = null;
+    if (x.getString("type") === "Avoir") {
+      origine = tx.findRecordById("factures", x.getString("id_facture_origine"));
+      if (!["Envoyée", "Payée"].includes(origine.getString("statut"))) throw new BadRequestError("La facture d'origine de cet avoir n'est plus annulable.");
+      origine.set("statut", "Annulée");
+      tx.save(origine);
+    }
     require(`${__hooks}/mails.js`).facture(tx, x, contact, pdf);
     r.set("reference", x.getString("reference"));
+    if (origine) refOrigine = origine.getString("reference");
   });
   o.journaliser(e.app, "facture : envoyée", r.getString("reference"), contact.getString("email"), e.auth.email());
+  if (refOrigine) o.journaliser(e.app, "facture : annulée par avoir", refOrigine, r.getString("reference"), e.auth.email());
   return e.json(200, { ok: true, reference: r.getString("reference") });
 }, $apis.requireAuth("comptes_admin"));
 
@@ -107,13 +119,16 @@ routerAdd("POST", "/api/admin/factures/{id}/relancer", (e) => {
   return e.json(200, { ok: true, niveau });
 }, $apis.requireAuth("comptes_admin"));
 
-// Annuler une facture envoyée : avoir en brouillon (montants négatifs), facture d'origine annulée.
+// Annuler une facture envoyée : avoir en brouillon (montants négatifs). La facture d'origine est annulée à l'envoi de
+// l'avoir (route « envoyer ») ; d'ici là, l'avoir se relit ou se supprime. Un seul avoir en préparation par facture.
 routerAdd("POST", "/api/admin/factures/{id}/avoir", (e) => {
   const o = require(`${__hooks}/outils.js`);
   const f = require(`${__hooks}/factures.js`);
   const origine = e.app.findRecordById("factures", e.request.pathValue("id"));
   if (origine.getString("type") === "Avoir") throw new BadRequestError("On n'annule pas un avoir.");
   if (!["Envoyée", "Payée"].includes(origine.getString("statut"))) throw new BadRequestError("Seule une facture envoyée s'annule par un avoir. Un brouillon se supprime.");
+  const enCours = e.app.findRecordsByFilter("factures", `type = "Avoir" && id_facture_origine = {:o}`, "", 1, 0, { o: origine.id });
+  if (enCours.length) throw new BadRequestError("Un avoir est déjà en préparation pour cette facture : envoyez-le ou supprimez-le.");
   let avoir;
   e.app.runInTransaction((tx) => {
     avoir = new Record(tx.findCollectionByNameOrId("factures"));
@@ -125,10 +140,8 @@ routerAdd("POST", "/api/admin/factures/{id}/avoir", (e) => {
     for (const k of ["montant_ht", "montant_tva", "montant_ttc"]) avoir.set(k, -origine.getFloat(k));
     tx.save(avoir);
     require(`${__hooks}/lignes.js`).inverser(tx, avoir, origine);
-    origine.set("statut", "Annulée");
-    tx.save(origine);
   });
-  o.journaliser(e.app, "facture : annulée par avoir", origine.getString("reference"), "", e.auth.email());
+  o.journaliser(e.app, "facture : avoir préparé", origine.getString("reference"), "", e.auth.email());
   return e.json(200, { id: avoir.id });
 }, $apis.requireAuth("comptes_admin"));
 

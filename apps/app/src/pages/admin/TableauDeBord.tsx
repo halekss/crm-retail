@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { Link } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 import { pb, messageErreur } from "../../lib/pb";
-import { caEncaisse, serieMensuelle, type Facture } from "../../lib/chiffres";
+import { caEncaisse, serieMensuelle, type Paiement } from "../../lib/chiffres";
 import { ColonneSegments, EnTete, Etiquette, LienBouton, Segments, Tuile, Zone, eurosRonds, type TonEtiquette } from "../../admin/ui";
 import { useTitre } from "../../lib/marque";
 
@@ -26,8 +26,9 @@ function nomEntreprise(r: Rec | undefined): string {
 
 async function charger() {
   const aujourdhui = new Date().toISOString().slice(0, 10);
-  const [factures, devis, missions, clients, relances, leads, rattachements] = await Promise.all([
+  const [factures, paiements, devis, missions, clients, relances, leads, rattachements] = await Promise.all([
     pb.collection("factures").getFullList<Rec>({ filter: 'statut = "Payée" || statut = "Envoyée"', expand: "id_client", fields: "id,type,statut,reference,montant_ht,montant_ttc,date_paiement,date_echeance,id_client,expand.id_client.nom_entreprise" }),
+    pb.collection("paiements").getFullList<Rec>({ filter: 'id_facture != ""', expand: "id_facture", fields: "date,montant,expand.id_facture.type,expand.id_facture.statut,expand.id_facture.montant_ht,expand.id_facture.montant_ttc" }),
     pb.collection("devis").getFullList<Rec>({ expand: "id_client,id_contact,id_prestation", fields: "id,code,reference,montant_ttc,statut_envoi,statut_validation,expand.id_client.nom_entreprise,expand.id_contact.entreprise_saisie,expand.id_prestation.nom" }),
     pb.collection("missions").getFullList<Rec>({ fields: "id,statut" }),
     pb.collection("clients").getFullList<Rec>({ fields: "id,statut" }),
@@ -35,7 +36,7 @@ async function charger() {
     pb.collection("contacts").getList<Rec>(1, 20, { filter: "date_creation >= @yesterday && id_client.statut != 'Client actif' && id_client.statut != 'Client inactif'", sort: "-date_creation", expand: "id_client" }),
     pb.collection("contacts").getList(1, 1, { filter: "rattachement = 'Créé'", fields: "id" }),
   ]);
-  return { aujourdhui, factures, devis, missions, clients, relances: relances.items, leads: leads.items, rattachements: rattachements.totalItems };
+  return { aujourdhui, factures, paiements, devis, missions, clients, relances: relances.items, leads: leads.items, rattachements: rattachements.totalItems };
 }
 
 export function TableauDeBord() {
@@ -52,9 +53,10 @@ export function TableauDeBord() {
   const c = useMemo(() => {
     const d = q.data;
     if (!d) return null;
-    const f = d.factures as unknown as (Facture & Rec)[];
-    const encaisse = caEncaisse(f, mois);
-    const avant = caEncaisse(f, moisPrecedent);
+    const f = d.factures;
+    const p = d.paiements as unknown as Paiement[];
+    const encaisse = caEncaisse(p, mois);
+    const avant = caEncaisse(p, moisPrecedent);
     const payeesMois = f.filter((x) => x.statut === "Payée" && x.type !== "Avoir" && x.date_paiement?.startsWith(mois)).length;
     const envoyees = f.filter((x) => x.statut === "Envoyée" && x.type !== "Avoir");
     const enRetard = envoyees.filter((x) => x.date_echeance && x.date_echeance.slice(0, 10) < d.aujourdhui);
@@ -76,8 +78,8 @@ export function TableauDeBord() {
       encaisse, avant, payeesMois, envoyees, enRetard, aVerifier, enAttente, statuts,
       missionsEnCours: d.missions.filter((x) => x.statut === "En cours").length,
       missionsEnPause: d.missions.filter((x) => x.statut === "En pause").length,
-      caAnnee: caEncaisse(f, String(annee)),
-      serie: serieMensuelle(f, [], annee),
+      caAnnee: caEncaisse(p, String(annee)),
+      serie: serieMensuelle(p, [], annee),
       actions: actions.sort((a, b) => ORDRE_TON[a.ton] - ORDRE_TON[b.ton]),
       rattachements: d.rattachements,
     };
