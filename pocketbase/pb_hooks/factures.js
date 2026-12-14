@@ -64,6 +64,19 @@ function pdf(app, r) {
   const type = r.getString("type");
   const refDevis = devis ? devis.getString("reference") || devis.getString("code") : "";
   const nomPresta = presta ? presta.getString("nom") : "Prestation";
+  const pro = clientPro(app, r);
+  const lignesHtml = (l) => l.filter(Boolean).map((x) => `${echapper(x).replace(/\n/g, "<br>")}<br>`).join("");
+  const infos = [
+    ["Catégorie d'opération", r.getString("categorie_operation")],
+    ["Livraison le", date(r.getString("date_livraison"))],
+    ["Adresse de livraison", r.getString("adresse_livraison")],
+    ["Votre commande", r.getString("ref_commande_client")],
+  ].filter(([, v]) => v);
+  const reglement = type !== "Avoir" && pro;
+  const conditions = [
+    reglement && echapper(em.penalites_retard), reglement && "Indemnité forfaitaire pour frais de recouvrement : 40 €.", reglement && echapper(em.escompte),
+    type !== "Avoir" && em.tva_debits && "Option pour le paiement de la TVA d'après les débits.",
+  ].filter(Boolean);
   const ligne = (texte, ht) => `<tr><td>${echapper(texte)}</td><td class="r">${montant(ht)} €</td></tr>`;
 
   let lignes = "";
@@ -100,7 +113,18 @@ function pdf(app, r) {
     emetteur_nom: echapper(em.nom), emetteur_mentions: echapper(em.mentions).replace(/\n/g, "<br>"), emetteur_email: echapper(em.email),
     client: echapper((client && client.getString("nom_entreprise")) || (contact && contact.getString("entreprise_saisie")) || ""),
     contact: echapper(contact ? `${contact.getString("prenom")} ${contact.getString("nom")}`.trim() : ""), email_contact: echapper(contact ? contact.getString("email") : ""),
-    objet: echapper(nomPresta), lignes,
+    objet_bloc: devis ? `<div class="sec"><div class="lab">Objet</div><h2 style="font-size:20px">${echapper(nomPresta)}</h2></div>` : "",
+    emetteur_identite: lignesHtml([
+      [em.forme_juridique, em.capital ? `au capital de ${em.capital}` : ""].filter(Boolean).join(" "),
+      em.adresse, em.siren && `SIREN ${em.siren}`, em.rcs, em.numero_tva && `TVA ${em.numero_tva}`,
+    ]),
+    client_identite: lignesHtml(client ? [
+      client.getString("adresse_facturation"), client.getString("siren") && `SIREN ${client.getString("siren")}`,
+      client.getString("numero_tva") && `TVA ${client.getString("numero_tva")}`,
+    ] : []),
+    infos: infos.length ? `<div class="sec infos">${infos.map(([l, v]) => `<div><div class="lab">${l}</div>${echapper(v).replace(/\n/g, "<br>")}</div>`).join("")}</div>` : "",
+    conditions: conditions.length ? `<p class="conditions">${conditions.join("<br>")}</p>` : "",
+    lignes,
     montant_ht: montant(r.getFloat("montant_ht")), montant_tva: montant(r.getFloat("montant_tva")), montant_ttc: montant(r.getFloat("montant_ttc")),
     libelle_ttc: type === "Avoir" ? "Total TTC de l'avoir" : type === "Solde" && !r.getFloat("montant_regle") ? "Reste à payer TTC" : "Total TTC",
     taux_tva: em.taux_tva, paiement,
@@ -140,4 +164,55 @@ function regler(app, id) {
   app.save(f);
 }
 
-module.exports = { regler, enRetard, estFigee, partDe, resteApres, jour, numeroter, pdf, arrondi };
+/** Catégorie d'opération déduite des articles des lignes (produits, services ou les deux). "" si une ligne n'a pas d'article. */
+function categorieDeduite(app, r) {
+  const types = new Set();
+  for (const l of require(`${__hooks}/lignes.js`).de(app, "factures", r.id)) {
+    if (!l.getString("id_prestation")) return "";
+    try { types.add(app.findRecordById("prestations", l.getString("id_prestation")).getString("type") || "Service"); } catch (_) { return ""; }
+  }
+  if (!types.size) return "";
+  if (types.size > 1) return "Mixte";
+  return types.has("Produit") ? "Livraison de biens" : "Prestation de services";
+}
+
+/** Client professionnel : fiche client rattachée et non cochée « particulier ». null sinon. */
+function clientPro(app, r) {
+  if (!r.getString("id_client")) return null;
+  try {
+    const c = app.findRecordById("clients", r.getString("id_client"));
+    return c.getBool("particulier") ? null : c;
+  } catch (_) { return null; }
+}
+
+/**
+ * Mentions obligatoires absentes, contrôlées à l'envoi (liste vide = la facture peut partir).
+ * Toujours : fiche client, identité de l'émetteur (nom, SIREN, adresse ; n° de TVA s'il facture de la TVA). En franchise
+ * en base, aucune TVA facturée. Client professionnel en plus (réforme 2027) : SIREN et adresse du client, catégorie
+ * d'opération, échéance, pénalités de retard et escompte (l'indemnité de 40 € est imprimée d'office).
+ * Sans fiche client, la facture ne part pas : le client est professionnel par défaut, sauf fiche « particulier ».
+ */
+function mentionsManquantes(app, r) {
+  const em = require(`${__hooks}/outils.js`).emetteur(app);
+  const manque = [];
+  if (!em.nom || em.nom.includes("à compléter")) manque.push("nom légal de l'émetteur");
+  if (!em.siren) manque.push("SIREN de l'émetteur");
+  if (!em.adresse) manque.push("adresse de l'émetteur");
+  if (em.franchise_tva && r.getFloat("montant_tva") !== 0) manque.push("TVA à 0 % sur toutes les lignes (franchise en base)");
+  else if (r.getFloat("montant_tva") !== 0 && !em.numero_tva) manque.push("n° de TVA de l'émetteur");
+  if (!r.getString("id_client")) manque.push("fiche client (entreprise)");
+  const c = clientPro(app, r);
+  if (c) {
+    if (!c.getString("siren")) manque.push("SIREN du client");
+    if (!c.getString("adresse_facturation")) manque.push("adresse de facturation du client");
+    if (!r.getString("categorie_operation")) manque.push("catégorie d'opération");
+    if (r.getString("type") !== "Avoir") {
+      if (!r.getString("date_echeance")) manque.push("date d'échéance");
+      if (!em.penalites_retard) manque.push("pénalités de retard (fiche émetteur)");
+      if (!em.escompte) manque.push("conditions d'escompte (fiche émetteur)");
+    }
+  }
+  return manque;
+}
+
+module.exports = { mentionsManquantes, categorieDeduite, clientPro, regler, enRetard, estFigee, partDe, resteApres, jour, numeroter, pdf, arrondi };

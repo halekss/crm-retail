@@ -32,6 +32,8 @@
   .totaux td { border: 0; padding: 4px 8px; }
   .ttc td { background: #c8f135; font-weight: 700; font-family: "Space Grotesk", sans-serif; font-size: 14px; padding: 6px 8px; }
   .paiement { background: #f2f4f0; border-radius: 4px; padding: 10px 13px; }
+  .conditions { margin-top: 8px; font-size: 10.5px; color: #5b616b; }
+  .infos { display: flex; flex-wrap: wrap; gap: 4px 22px; }
   .pied { margin-top: 16px; padding: 10px 44px; border-top: 1px solid #e3e5e0; display: flex; justify-content: space-between; font-family: "IBM Plex Mono", monospace; font-size: 10px; color: #5b616b; }
 </style></head>
 <body><div class="page">
@@ -41,10 +43,11 @@
   </div>
   <div class="corps">
     <div class="parties">
-      <div class="bloc"><div class="lab">Émetteur</div><b>{{emetteur_nom}}</b><br>{{activite}}<br>{{emetteur_mentions}}<br>{{emetteur_email}}</div>
-      <div class="bloc client"><div class="lab">Client</div><b>{{client}}</b><br>{{contact}}<br>{{email_contact}}</div>
+      <div class="bloc"><div class="lab">Émetteur</div><b>{{emetteur_nom}}</b><br>{{emetteur_identite}}{{emetteur_mentions}}<br>{{emetteur_email}}</div>
+      <div class="bloc client"><div class="lab">Client</div><b>{{client}}</b><br>{{client_identite}}{{contact}}<br>{{email_contact}}</div>
     </div>
-    <div class="sec"><div class="lab">Objet</div><h2 style="font-size:20px">{{objet}}</h2></div>
+    {{objet_bloc}}
+    {{infos}}
     <div class="sec">
       <h2>Détail</h2>
       {{tableau}}
@@ -54,7 +57,7 @@
         <tr class="ttc"><td>{{libelle_ttc}}</td><td class="r">{{montant_ttc}} €</td></tr>
       </table>
     </div>
-    <div class="sec"><h2>Paiement</h2><div class="paiement">{{paiement}}</div></div>
+    <div class="sec"><h2>Paiement</h2><div class="paiement">{{paiement}}</div>{{conditions}}</div>
   </div>
   <div class="pied"><span>{{mention_pied}}</span><span>{{marque}} · {{titre}} {{reference}}</span></div>
 </div></body></html>

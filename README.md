@@ -43,11 +43,11 @@ Les droits sont écrits côté serveur (règles PocketBase et hooks) : l'interfa
 
 ## Feuille de route
 
-Déjà là : clients, contacts et rattachement automatique à l'entreprise, échanges, pipeline, agenda et tâches automatiques, catalogue, devis et factures à lignes (TVA par taux, acompte, solde, avoir), envoi par mail avec PDF, devis validé → mission, paiements multiples, relances d'impayés en 3 niveaux, factures fournisseurs (référence, échéance selon le délai du fournisseur, lignes, paiements partiels, tâche « Payer » à l'échéance), commandes fournisseurs (bon de commande PDF envoyé au fournisseur, réception par ligne, transformation en facture fournisseur, tâche de relance en cas de retard), stock des produits (mouvements à la réception, à la facture et à l'avoir, inventaire, correction, tâche de réapprovisionnement), registres (livre des recettes, registre des achats) avec export CSV, chiffres, identité de l'émetteur, espace client.
+Déjà là : clients, contacts et rattachement automatique à l'entreprise, échanges, pipeline, agenda et tâches automatiques, catalogue, devis et factures à lignes (facture directe sans devis, TVA par taux, acompte, solde, avoir ; mentions légales contrôlées à l'envoi, mentions B2B de la réforme 2027 pour un client professionnel), envoi par mail avec PDF, devis validé → mission, paiements multiples, relances d'impayés en 3 niveaux, factures fournisseurs (référence, échéance selon le délai du fournisseur, lignes, paiements partiels, tâche « Payer » à l'échéance), commandes fournisseurs (bon de commande PDF envoyé au fournisseur, réception par ligne, transformation en facture fournisseur, tâche de relance en cas de retard), stock des produits (mouvements à la réception, à la facture et à l'avoir, inventaire, correction, tâche de réapprovisionnement), registres (livre des recettes, registre des achats) avec export CSV, chiffres, identité de l'émetteur, espace client.
 
 À construire :
 
 1. **Banque** : import de relevés, rapprochement avec paiements et achats.
 2. **Conformité** : facturation électronique (Factur-X), export vers un outil de compta.
 3. **Produit** : rôles et comptes multiples, assistant de mise en route d'une instance, installation par client.
-4. **Ventes** : facture sans devis (type « Facture » en plus d'Acompte, Solde, Avoir), modèles de mails modifiables dans l'admin.
+4. **Ventes** : modèles de mails modifiables dans l'admin.

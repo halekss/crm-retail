@@ -23,15 +23,17 @@ export async function pbAdmin(chemin: string, init: RequestInit = {}) {
   return r.status === 204 ? null : r.json();
 }
 
-/** Dernier code à 8 chiffres reçu dans Mailpit pour une adresse. */
+const mailsLus = new Set<string>();
+
+/** Dernier code à 8 chiffres reçu dans Mailpit pour une adresse (un mail déjà lu n'est jamais repris : connexions rapprochées). */
 export async function dernierCode(email: string, depuis: number): Promise<string> {
   for (let i = 0; i < 50; i++) {
     const liste = await (await fetch(`http://127.0.0.1:8025/api/v1/search?query=${encodeURIComponent(`to:${email}`)}&limit=1`)).json();
     const m = liste.messages?.[0];
-    if (m && new Date(m.Created).getTime() >= depuis - 1000) {
+    if (m && !mailsLus.has(m.ID) && new Date(m.Created).getTime() >= depuis - 1000) {
       const corps = await (await fetch(`http://127.0.0.1:8025/api/v1/message/${m.ID}`)).json();
       const code = String(corps.Text || corps.HTML).match(/\b(\d{8})\b/)?.[1];
-      if (code) return code;
+      if (code) { mailsLus.add(m.ID); return code; }
     }
     await new Promise((r) => setTimeout(r, 200));
   }

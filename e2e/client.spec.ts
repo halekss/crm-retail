@@ -14,6 +14,7 @@ test("le client se connecte, voit ses devis et dépose le devis signé sur la m�
   await page.getByRole("button", { name: "Se connecter" }).click();
   await expect(page.getByRole("heading", { name: "Mes devis" })).toBeVisible();
   const ligne = page.getByRole("row", { name: /D-DEMO-001/ });
+  const avant = await page.getByRole("row").count();
   await expect(ligne.getByText("En attente de signature")).toBeVisible();
   await expect(page.getByRole("row", { name: /D-DEMO-002/ }).getByRole("button", { name: /Déposer/ })).toHaveCount(0);
   await ligne.getByRole("button", { name: /Déposer le devis signé/ }).click();
@@ -24,8 +25,7 @@ test("le client se connecte, voit ses devis et dépose le devis signé sur la m�
   await expect(page.getByRole("status").filter({ hasText: "en cours de vérification" })).toBeVisible();
   await expect(ligne.getByText("À traiter")).toBeVisible();
   await expect(ligne.getByRole("button", { name: /Remplacer le devis signé/ })).toBeVisible();
-  const lignes = await page.getByRole("row").count();
-  expect(lignes).toBe(3); // en-tête + 2 devis : aucune nouvelle ligne
+  expect(await page.getByRole("row").count()).toBe(avant); // le dépôt remplace la ligne, il n'en ajoute pas
 });
 
 test("le client voit sa mission, sans budget", async ({ page }) => {

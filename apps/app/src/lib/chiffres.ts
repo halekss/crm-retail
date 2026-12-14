@@ -4,7 +4,7 @@
 
 /** Facture, champs utiles seulement. */
 export interface Facture {
-  type: string; // Acompte | Solde | Avoir
+  type: string; // Facture | Acompte | Solde | Avoir
   statut: string; // Brouillon | Envoyée | Payée | Annulée
   montant_ht: number;
   date_paiement?: string;
@@ -50,9 +50,9 @@ export const SEUIL_APPROCHE = 0.8;
 const somme = (l: number[]) => l.reduce((a, b) => a + (b || 0), 0);
 const dans = (date: string | undefined, periode: string) => !!date && date.startsWith(periode);
 
-/** Règle 1 : factures Acompte/Solde payées dont `date_paiement` est dans la période (avoirs et annulées exclus). */
+/** Règle 1 : factures (directes, acomptes, soldes) payées dont `date_paiement` est dans la période (avoirs et annulées exclus). */
 export function recettes<F extends Facture>(factures: F[], periode: string): F[] {
-  return factures.filter((f) => (f.type === "Acompte" || f.type === "Solde") && f.statut === "Payée" && dans(f.date_paiement, periode));
+  return factures.filter((f) => f.type !== "Avoir" && f.statut === "Payée" && dans(f.date_paiement, periode));
 }
 
 /** Règle 2 : CA encaissé HT de la période. */

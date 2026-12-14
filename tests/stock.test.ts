@@ -45,7 +45,8 @@ describe("stock", () => {
     await post(`/api/admin/commandes_fournisseurs/${c.id}/recevoir`, { tout: true });
     expect(await stock(p.id)).toBe(10);
 
-    const contact = await pb.collection("contacts").create({ prenom: "Léa", email: `lea${Math.random()}@example.com` });
+    const cl = await pb.collection("clients").create({ nom_entreprise: "Léa Petit", particulier: true });
+    const contact = await pb.collection("contacts").create({ prenom: "Léa", email: `lea${Math.random()}@example.com`, id_client: cl.id });
     const fa = await banc.admin.collection("factures").create({ type: "Solde", statut: "Brouillon", id_contact: contact.id, date_echeance: "2026-12-31 00:00:00.000Z" });
     await pb.collection("lignes").create({ id_facture: fa.id, designation: "Rouleau adhésif", quantite: 7, prix_unitaire_ht: 4, taux_tva: 20, id_prestation: p.id });
     await post(`/api/admin/factures/${fa.id}/envoyer`);

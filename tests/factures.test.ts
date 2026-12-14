@@ -14,7 +14,8 @@ const post = (chemin: string, body: object = {}) => pb.send(chemin, { method: "P
 
 async function devisValide(acompte: number | null) {
   const a = banc.admin;
-  const c = await a.collection("contacts").create({ prenom: "Claire", email: `claire${Math.random()}@example.com` });
+  const cl = await a.collection("clients").create({ nom_entreprise: "Claire Martin", particulier: true });
+  const c = await a.collection("contacts").create({ prenom: "Claire", email: `claire${Math.random()}@example.com`, id_client: cl.id });
   return a.collection("devis").create({ reference: `D-${annee}-${Math.floor(Math.random() * 900 + 100)}`, id_contact: c.id, montant_ht: 1500, montant_tva: 300, montant_ttc: 1800, statut_validation: "Validé", acompte_pourcentage: acompte });
 }
 
@@ -104,7 +105,8 @@ describe.skipIf(!gotenberg)("PDF des factures", () => {
   it("acompte et solde : une page, référence, acompte déduit sur le solde", async () => {
     const a = banc2.admin;
     const p = await a.collection("prestations").create({ nom: "Relances commerciales" });
-    const c = await a.collection("contacts").create({ prenom: "Claire", nom: "Test", email: "claire@example.com", entreprise_saisie: "Atelier <Test>" });
+    const cl = await a.collection("clients").create({ nom_entreprise: "Atelier <Test>", particulier: true });
+    const c = await a.collection("contacts").create({ prenom: "Claire", nom: "Test", email: "claire@example.com", entreprise_saisie: "Atelier <Test>", id_client: cl.id });
     const d = await a.collection("devis").create({ reference: `D-${annee}-031`, id_contact: c.id, id_prestation: p.id, montant_ht: 1500, montant_tva: 300, montant_ttc: 1800, statut_validation: "Validé", acompte_pourcentage: 30 });
     const pb2 = await connecterAdmin(banc2);
     const envoyer = (ch: string, b = {}) => pb2.send(ch, { method: "POST", body: b });
