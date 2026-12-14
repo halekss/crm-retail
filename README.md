@@ -25,7 +25,7 @@ Les droits sont écrits côté serveur (règles PocketBase et hooks) : l'interfa
    `cd pocketbase && set -a && . ../.env.local && set +a && ~/pocketbase/pocketbase serve --automigrate=false --http=127.0.0.1:8098 --dir=$PWD/pb_data --migrationsDir=$PWD/pb_migrations --hooksDir=$PWD/pb_hooks`
    (ou le service `services/pocketbase-crm-retail.service`). Créer un superutilisateur : `~/pocketbase/pocketbase superuser upsert EMAIL MOT_DE_PASSE --dir=pocketbase/pb_data`.
 4. `pnpm dev:app` : application sur http://localhost:5181 (admin sur `/admin`, connexion avec un code reçu par mail).
-5. Données de démonstration : créer `.demo.json` à la racine avec `{"superutilisateur": {"email": "...", "password": "..."}}`, puis `python3 scripts/donnees_demo.py` (ajoute un compte admin et un compte client de démo dans ce fichier, ignoré par git).
+5. Données de démonstration : créer `.demo.json` à la racine avec `{"superutilisateur": {"email": "...", "password": "..."}}`, puis `python3 scripts/donnees_demo.py` (nécessite `requests`, relançable sans doublons ; ajoute un compte admin et un compte client de démo dans ce fichier, ignoré par git). Le script remplit chaque module (clients, catalogue et stock, devis, factures, commandes fournisseurs, achats, échanges, tâches) en passant par les vraies routes admin ; PocketBase, Gotenberg et Mailpit doivent tourner. PocketBase limite les connexions : ne l'enchaîne pas plus de deux ou trois fois de suite.
 6. Remplir Réglages > Émetteur (nom commercial, mentions légales, IBAN, TVA par défaut) avant le premier devis.
 
 ## Tests
