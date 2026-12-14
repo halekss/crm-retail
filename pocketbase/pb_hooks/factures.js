@@ -72,9 +72,10 @@ function pdf(app, r) {
     ["Adresse de livraison", r.getString("adresse_livraison")],
     ["Votre commande", r.getString("ref_commande_client")],
   ].filter(([, v]) => v);
-  const conditions = type === "Avoir" ? [] : [
-    pro && echapper(em.penalites_retard), pro && "Indemnité forfaitaire pour frais de recouvrement : 40 €.", pro && echapper(em.escompte),
-    em.tva_debits && "Option pour le paiement de la TVA d'après les débits.",
+  const reglement = type !== "Avoir" && pro;
+  const conditions = [
+    reglement && echapper(em.penalites_retard), reglement && "Indemnité forfaitaire pour frais de recouvrement : 40 €.", reglement && echapper(em.escompte),
+    type !== "Avoir" && em.tva_debits && "Option pour le paiement de la TVA d'après les débits.",
   ].filter(Boolean);
   const ligne = (texte, ht) => `<tr><td>${echapper(texte)}</td><td class="r">${montant(ht)} €</td></tr>`;
 
@@ -186,8 +187,10 @@ function clientPro(app, r) {
 
 /**
  * Mentions obligatoires absentes, contrôlées à l'envoi (liste vide = la facture peut partir).
- * Toujours : identité de l'émetteur (nom, SIREN, adresse ; n° de TVA s'il facture de la TVA).
- * Client professionnel en plus (réforme 2027) : SIREN et adresse du client, catégorie d'opération, échéance.
+ * Toujours : fiche client, identité de l'émetteur (nom, SIREN, adresse ; n° de TVA s'il facture de la TVA). En franchise
+ * en base, aucune TVA facturée. Client professionnel en plus (réforme 2027) : SIREN et adresse du client, catégorie
+ * d'opération, échéance, pénalités de retard et escompte (l'indemnité de 40 € est imprimée d'office).
+ * Sans fiche client, la facture ne part pas : le client est professionnel par défaut, sauf fiche « particulier ».
  */
 function mentionsManquantes(app, r) {
   const em = require(`${__hooks}/outils.js`).emetteur(app);
@@ -195,13 +198,19 @@ function mentionsManquantes(app, r) {
   if (!em.nom || em.nom.includes("à compléter")) manque.push("nom légal de l'émetteur");
   if (!em.siren) manque.push("SIREN de l'émetteur");
   if (!em.adresse) manque.push("adresse de l'émetteur");
-  if (r.getFloat("montant_tva") !== 0 && !em.numero_tva) manque.push("n° de TVA de l'émetteur");
+  if (em.franchise_tva && r.getFloat("montant_tva") !== 0) manque.push("TVA à 0 % sur toutes les lignes (franchise en base)");
+  else if (r.getFloat("montant_tva") !== 0 && !em.numero_tva) manque.push("n° de TVA de l'émetteur");
+  if (!r.getString("id_client")) manque.push("fiche client (entreprise)");
   const c = clientPro(app, r);
   if (c) {
     if (!c.getString("siren")) manque.push("SIREN du client");
     if (!c.getString("adresse_facturation")) manque.push("adresse de facturation du client");
     if (!r.getString("categorie_operation")) manque.push("catégorie d'opération");
-    if (r.getString("type") !== "Avoir" && !r.getString("date_echeance")) manque.push("date d'échéance");
+    if (r.getString("type") !== "Avoir") {
+      if (!r.getString("date_echeance")) manque.push("date d'échéance");
+      if (!em.penalites_retard) manque.push("pénalités de retard (fiche émetteur)");
+      if (!em.escompte) manque.push("conditions d'escompte (fiche émetteur)");
+    }
   }
   return manque;
 }

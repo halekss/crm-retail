@@ -269,6 +269,7 @@ export const DEFINITIONS: Record<string, Definition> = {
       { nom: "siren", label: "SIREN (9 chiffres)", type: "texte", aide: "Exigé pour envoyer une facture." }, { nom: "adresse", label: "Adresse du siège", type: "long", aide: "Exigée pour envoyer une facture." },
       { nom: "numero_tva", label: "N° de TVA intracommunautaire", type: "texte", aide: "Exigé dès qu’une facture porte de la TVA." }, { nom: "rcs", label: "RCS ou RM et ville", type: "texte", aide: "Ex. « RCS Lyon 123 456 789 »." },
       { nom: "tva_debits", label: "TVA payée d’après les débits", type: "case", aide: "Coché : la mention s’affiche sur les factures." },
+      { nom: "franchise_tva", label: "Franchise en base de TVA", type: "case", aide: "Coché : une facture ne part qu’à 0 % de TVA, sans n° de TVA exigé (la mention « art. 293 B du CGI » s’imprime avec la TVA à 0 %)." },
       { nom: "penalites_retard", label: "Pénalités de retard (factures aux professionnels)", type: "texte" }, { nom: "escompte", label: "Escompte (factures aux professionnels)", type: "texte" },
       { nom: "mentions", label: "Autres mentions, une par ligne", type: "long" }, { nom: "iban", label: "IBAN (factures)", type: "texte" },
       { nom: "taux_tva", label: "TVA par défaut des nouvelles lignes (%)", type: "nombre", aide: "0 en franchise de TVA : la mention « art. 293 B du CGI » s’affiche alors sur les PDF." },

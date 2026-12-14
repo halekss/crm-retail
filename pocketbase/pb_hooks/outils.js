@@ -85,11 +85,11 @@ function rattacher(e) {
 function emetteur(app) {
   const v = {
     nom_commercial: "", activite: "", nom: "", mentions: "", email: "", iban: "", taux_tva: 0, mention_pied: "",
-    forme_juridique: "", capital: "", siren: "", adresse: "", numero_tva: "", rcs: "", tva_debits: false, penalites_retard: "", escompte: "",
+    forme_juridique: "", capital: "", siren: "", adresse: "", numero_tva: "", rcs: "", tva_debits: false, franchise_tva: false, penalites_retard: "", escompte: "",
   };
   try {
     const r = app.findFirstRecordByFilter("emetteur", "id != ''");
-    for (const k of Object.keys(v)) v[k] = k === "taux_tva" ? r.getFloat(k) : k === "tva_debits" ? r.getBool(k) : r.getString(k) || v[k];
+    for (const k of Object.keys(v)) v[k] = k === "taux_tva" ? r.getFloat(k) : ["tva_debits", "franchise_tva"].includes(k) ? r.getBool(k) : r.getString(k) || v[k];
   } catch (_) { /* pas encore de fiche */ }
   return v;
 }

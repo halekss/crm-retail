@@ -93,4 +93,54 @@ describe("facture directe", () => {
     expect(toutes.map((x) => x.numero_facture)).toEqual(toutes.map((_, i) => i + 1));
     expect(refs[1]).not.toBe(refs[0]);
   });
+
+  it("sans fiche client : refusée ; la fiche du contact est reprise s'il en a une", async () => {
+    const seul = await banc.admin.collection("contacts").create({ prenom: "Sans", email: `sans${Math.random()}@example.com` });
+    const f = await pb.collection("factures").create({ id_contact: seul.id });
+    await pb.collection("lignes").create({ id_facture: f.id, ordre: 1, designation: "Libre", quantite: 1, prix_unitaire_ht: 10, taux_tva: 20 });
+    expect(await message(post(`/api/admin/factures/${f.id}/envoyer`))).toContain("fiche client");
+
+    const { cl, ct } = await clientEtContact({ particulier: true });
+    const g = await pb.collection("factures").create({ id_contact: ct.id });
+    await pb.collection("lignes").create({ id_facture: g.id, ordre: 1, designation: "Libre", quantite: 1, prix_unitaire_ht: 10, taux_tva: 20 });
+    await post(`/api/admin/factures/${g.id}/envoyer`);
+    expect((await pb.collection("factures").getOne(g.id)).id_client).toBe(cl.id);
+  });
+
+  it("client pro : pénalités de retard et escompte exigés sur la fiche émetteur", async () => {
+    const [em] = await banc.admin.collection("emetteur").getFullList();
+    const avant = { penalites_retard: em.penalites_retard, escompte: em.escompte };
+    await banc.admin.collection("emetteur").update(em.id, { penalites_retard: "", escompte: "" });
+    const { cl, ct } = await clientEtContact({ siren: "111222333", adresse_facturation: "Lyon" });
+    const f = await pb.collection("factures").create({ id_client: cl.id, id_contact: ct.id, categorie_operation: "Prestation de services" });
+    await pb.collection("lignes").create({ id_facture: f.id, ordre: 1, designation: "Libre", quantite: 1, prix_unitaire_ht: 10, taux_tva: 20 });
+    const refus = await message(post(`/api/admin/factures/${f.id}/envoyer`));
+    expect(refus).toContain("pénalités de retard");
+    expect(refus).toContain("escompte");
+    await banc.admin.collection("emetteur").update(em.id, avant);
+    await expect(post(`/api/admin/factures/${f.id}/envoyer`)).resolves.toMatchObject({ ok: true });
+  });
+
+  it("franchise en base : TVA refusée, pas de n° de TVA exigé à 0 %", async () => {
+    const [em] = await banc.admin.collection("emetteur").getFullList();
+    await banc.admin.collection("emetteur").update(em.id, { franchise_tva: true, numero_tva: "" });
+    const { cl, ct } = await clientEtContact({ particulier: true });
+    const f = await pb.collection("factures").create({ id_client: cl.id, id_contact: ct.id });
+    const l = await pb.collection("lignes").create({ id_facture: f.id, ordre: 1, designation: "Libre", quantite: 1, prix_unitaire_ht: 10, taux_tva: 20 });
+    const refus = await message(post(`/api/admin/factures/${f.id}/envoyer`));
+    expect(refus).toContain("franchise en base");
+    expect(refus).not.toContain("n° de TVA");
+    await pb.collection("lignes").update(l.id, { taux_tva: 0 });
+    await expect(post(`/api/admin/factures/${f.id}/envoyer`)).resolves.toMatchObject({ ok: true });
+    await banc.admin.collection("emetteur").update(em.id, { franchise_tva: false, numero_tva: "FR12123456789" });
+  });
+
+  it("facture à lignes : ses montants ne s'écrivent pas à la main", async () => {
+    const { cl, ct } = await clientEtContact({ particulier: true });
+    const f = await pb.collection("factures").create({ id_client: cl.id, id_contact: ct.id });
+    await pb.collection("lignes").create({ id_facture: f.id, ordre: 1, designation: "Libre", quantite: 1, prix_unitaire_ht: 10, taux_tva: 20 });
+    await expect(pb.collection("factures").update(f.id, { montant_ht: 1, montant_ttc: 1 })).rejects.toMatchObject({ status: 400 });
+    await pb.collection("factures").update(f.id, { notes: "ok" }); // le reste du brouillon se modifie
+    expect(await pb.collection("factures").getOne(f.id)).toMatchObject({ montant_ht: 10, montant_ttc: 12 });
+  });
 });

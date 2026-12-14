@@ -58,6 +58,7 @@ routerAdd("POST", "/api/admin/factures/{id}/envoyer", (e) => {
   if (!contact.getString("email")) throw new BadRequestError("Le destinataire n'a pas d'adresse e-mail.");
   e.app.runInTransaction((tx) => {
     const x = tx.findRecordById("factures", r.id);
+    if (!x.getString("id_client")) x.set("id_client", contact.getString("id_client"));
     if (!x.getString("categorie_operation")) x.set("categorie_operation", f.categorieDeduite(tx, x));
     const manque = f.mentionsManquantes(tx, x);
     if (manque.length) throw new BadRequestError(`Mentions obligatoires manquantes : ${manque.join(", ")}.`);
@@ -151,6 +152,11 @@ onRecordCreateRequest((e) => {
 onRecordUpdateRequest((e) => {
   if (!e.hasSuperuserAuth() && require(`${__hooks}/factures.js`).estFigee(e.record.original()) && !require(`${__hooks}/outils.js`).champsModifies(e.record).every((c) => c === "notes")) {
     throw new BadRequestError("Une facture envoyée ne se modifie plus : annulez-la par un avoir.");
+  }
+  // Facture à lignes : ses montants sont les totaux de ses lignes, ils ne s'écrivent pas à la main.
+  if (!e.hasSuperuserAuth() && require(`${__hooks}/outils.js`).champsModifies(e.record).some((c) => c.startsWith("montant_"))
+    && e.app.findRecordsByFilter("lignes", "id_facture = {:f}", "", 1, 0, { f: e.record.id }).length) {
+    throw new BadRequestError("Les montants d'une facture à lignes sont calculés depuis ses lignes : modifiez les lignes.");
   }
   e.next();
 }, "factures");
