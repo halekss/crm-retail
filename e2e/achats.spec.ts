@@ -28,7 +28,7 @@ test("achats : liste et fiche", async ({ page }) => {
       await menu.getByRole("link", { name: lien, exact: true }).click();
       await expect(page.getByRole("heading", { level: 1, name: titre })).toBeVisible();
     }
-    await expect(page.getByText("DEMO Serveur annuel")).toBeVisible();
+    await expect(page.getByRole("cell", { name: "DEMO Serveur annuel" })).toBeVisible();
     await page.waitForTimeout(500);
     await page.screenshot({ path: `${dossier}/admin-achats.png`, fullPage: true });
     await page.goto(`/admin/achats/${a}`);
