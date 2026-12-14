@@ -162,7 +162,7 @@ export const DEFINITIONS: Record<string, Definition> = {
     champs: [
       { nom: "reference", label: "Référence", type: "lecture", aide: "Attribuée à l’envoi." }, { nom: "type", label: "Type", type: "lecture" }, { nom: "statut", label: "Statut", type: "lecture" },
       lienClient, lienContact, { nom: "id_devis", label: "Devis", type: "lien", lien: { collection: "devis", libelle: "reference" } }, lienMission,
-      { nom: "date_facture", label: "Date de la facture", type: "date" }, { nom: "date_echeance", label: "Échéance", type: "date" },
+      { nom: "date_facture", label: "Date de la facture", type: "date", aide: "Remplacée par la date du jour à l’envoi" }, { nom: "date_echeance", label: "Échéance", type: "date", aide: "Recalculée à l’envoi, avec le même délai" },
       { nom: "categorie_operation", label: "Catégorie d’opération", type: "choix", options: ["Livraison de biens", "Prestation de services", "Mixte"], aide: "Vide : déduite à l’envoi des articles des lignes (produits, services ou les deux)." },
       { nom: "date_livraison", label: "Livraison ou fin de prestation", type: "date", aide: "Si différente de la date de la facture." },
       { nom: "adresse_livraison", label: "Adresse de livraison", type: "long", aide: "Reprise de la fiche client ; à remplir si différente de l’adresse de facturation." },

@@ -6,7 +6,7 @@ import { Input, Select, cn, formatDateCourte, formatEuros, toast } from "@crm/ui
 import { pb, messageErreur } from "../../lib/pb";
 import { exporterCsv } from "../../admin/Liste";
 import { Bouton, CHAMP, ColonneSegments, EnTete, Segments, Tuile, Zone, eurosRonds } from "../../admin/ui";
-import { cotisation, depenses, depensesParCategorie, caEncaisse, recettes, resultat, serieMensuelle, seuilMicro, seuilTva, type Achat, type Facture } from "../../lib/chiffres";
+import { cotisation, depenses, depensesParCategorie, caEncaisse, htEncaisse, recettes, resultat, serieMensuelle, seuilMicro, seuilTva, type Achat, type Paiement } from "../../lib/chiffres";
 import { useTitre } from "../../lib/marque";
 
 type Rec = Record<string, any>;
@@ -67,6 +67,9 @@ function Graphique12Mois({ serie, annee, moisCourant }: { serie: { mois: string;
   );
 }
 
+/** Part HT encaissée d'un paiement chargé avec sa facture. */
+const ht = (r: Rec) => htEncaisse(r as unknown as Paiement);
+
 export function Chiffres() {
   useTitre("Chiffres · Admin");
   const [mois, setMois] = useState(() => new Date().toISOString().slice(0, 7));
@@ -77,13 +80,13 @@ export function Chiffres() {
   const q = useQuery({
     queryKey: ["chiffres"],
     queryFn: async () => {
-      const [factures, achats, categories, taux] = await Promise.all([
-        pb.collection("factures").getFullList<Rec>({ filter: 'statut = "Payée"', expand: "id_client", sort: "date_paiement" }),
+      const [paiements, achats, categories, taux] = await Promise.all([
+        pb.collection("paiements").getFullList<Rec>({ filter: 'id_facture != ""', expand: "id_facture,id_facture.id_client", sort: "date" }),
         pb.collection("achats").getFullList<Rec>({ expand: "id_fournisseur", sort: "-date_achat" }),
         pb.collection("categories").getFullList<Rec>(),
         pb.collection("taux_urssaf").getFullList<Rec>({ sort: "activite" }),
       ]);
-      return { factures, achats, categories, taux };
+      return { paiements, achats, categories, taux };
     },
   });
   const d = q.data;
@@ -93,7 +96,7 @@ export function Chiffres() {
 
   const c = useMemo(() => {
     if (!d) return null;
-    const f = d.factures as unknown as (Facture & Rec)[];
+    const f = d.paiements as unknown as (Paiement & Rec)[];
     const a = d.achats as unknown as (Achat & Rec)[];
     const noms = Object.fromEntries(d.categories.map((x) => [x.id, x.nom]));
     const caAnnee = caEncaisse(f, String(annee));
@@ -109,7 +112,7 @@ export function Chiffres() {
   function exporter() {
     if (!c) return;
     const lignes: Rec[] = [
-      ...c.recettes.map((r: Rec) => ({ type: "Recette", date: r.date_paiement, ref: r.reference, tiers: r.expand?.id_client?.nom_entreprise ?? "", ht: r.montant_ht, tva: r.montant_tva, ttc: r.montant_ttc })),
+      ...c.recettes.map((r: Rec) => ({ type: "Recette", date: r.date, ref: r.expand?.id_facture?.reference, tiers: r.expand?.id_facture?.expand?.id_client?.nom_entreprise ?? "", ht: ht(r), tva: r.montant - ht(r), ttc: r.montant })),
       ...c.achatsMois.map((x: Rec) => ({ type: "Achat", date: x.date_achat, ref: x.description, tiers: x.expand?.id_fournisseur?.nom ?? "", ht: x.montant_ht, tva: x.montant_tva, ttc: x.montant_ttc })),
     ];
     try {
@@ -176,10 +179,10 @@ export function Chiffres() {
         <Zone id="ch-rec" titre="Recettes du mois" className="flex-1">
           {c.recettes.length === 0 ? <p className="mt-3 text-texte-2">Aucune recette encaissée ce mois-ci.</p> : (
             <div className="mt-2 overflow-x-auto"><table className="w-full border-collapse text-sm">
-              <thead><tr className="text-left text-xs text-texte-3"><th scope="col" className={TH}>Facture</th><th scope="col" className={cn(TH, "max-sm:hidden")}>Client</th><th scope="col" className={TH}>Payée le</th><th scope="col" className={cn(TH, "text-right")}>HT</th></tr></thead>
+              <thead><tr className="text-left text-xs text-texte-3"><th scope="col" className={TH}>Facture</th><th scope="col" className={cn(TH, "max-sm:hidden")}>Client</th><th scope="col" className={TH}>Encaissé le</th><th scope="col" className={cn(TH, "text-right")}>HT</th></tr></thead>
               <tbody>{c.recettes.map((r: Rec) => <tr key={r.id} className="group border-t border-filet-faible hover:bg-panneau">
-                <td className="h-11 px-2.5 whitespace-nowrap"><Link to={`/admin/factures/${r.id}`} className="text-texte no-underline underline-offset-4 group-hover:underline">{r.reference || "Sans référence"}</Link></td>
-                <td className="px-2.5 text-texte-2 max-sm:hidden">{r.expand?.id_client?.nom_entreprise ?? ""}</td><td className="px-2.5 whitespace-nowrap text-texte-2">{formatDateCourte(r.date_paiement)}</td><td className="chiffres px-2.5 text-right whitespace-nowrap">{formatEuros(r.montant_ht)}</td></tr>)}</tbody>
+                <td className="h-11 px-2.5 whitespace-nowrap"><Link to={`/admin/factures/${r.id_facture}`} className="text-texte no-underline underline-offset-4 group-hover:underline">{r.expand?.id_facture?.reference || "Sans référence"}</Link></td>
+                <td className="px-2.5 text-texte-2 max-sm:hidden">{r.expand?.id_facture?.expand?.id_client?.nom_entreprise ?? ""}</td><td className="px-2.5 whitespace-nowrap text-texte-2">{formatDateCourte(r.date)}</td><td className="chiffres px-2.5 text-right whitespace-nowrap">{formatEuros(ht(r))}</td></tr>)}</tbody>
             </table></div>)}
         </Zone>
       </>}
