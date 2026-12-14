@@ -1,5 +1,5 @@
-# Vérification à chaque push : typecheck et tests (vitest, bases PocketBase jetables). Sans e2e ni Gotenberg :
-# les tests PDF sont sautés quand Gotenberg est absent.
+# Vérification à chaque push : typecheck et tests (vitest, bases PocketBase jetables), sans e2e. Gotenberg tourne à
+# côté (même image que deploy/compose.local.yml) : l'envoi d'une facture ou d'une relance fabrique le PDF.
 name: CI
 on: [push, pull_request]
 permissions:
@@ -7,6 +7,10 @@ permissions:
 jobs:
   verifier:
     runs-on: ubuntu-latest
+    services:
+      gotenberg:
+        image: gotenberg/gotenberg:8.25
+        ports: ["3008:3000"]
     env:
       PB_VERSION: 0.40.5
     steps:
