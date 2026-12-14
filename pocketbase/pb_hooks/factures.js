@@ -36,6 +36,17 @@ function numeroter(app, r) {
 }
 
 /** Une facture numérotée (envoi demandé ou fait) ne se modifie plus et ne se supprime plus depuis l'interface. */
+/**
+ * À l'envoi, la facture prend la date du jour : les numéros suivent ainsi l'ordre des dates. L'échéance garde le délai
+ * choisi sur le brouillon (30 jours par défaut). Un avoir n'a pas d'échéance.
+ */
+function daterAEnvoi(r) {
+  const j = (s) => Date.parse(s.slice(0, 10));
+  const date = r.getString("date_facture"), echeance = r.getString("date_echeance");
+  r.set("date_facture", jour(0));
+  if (r.getString("type") !== "Avoir" && date && echeance) r.set("date_echeance", jour(Math.max(0, Math.round((j(echeance) - j(date)) / 86400000))));
+}
+
 function estFigee(r) {
   return r.getString("statut") !== "Brouillon" || r.getInt("numero_facture") > 0;
 }
@@ -206,4 +217,4 @@ function mentionsManquantes(app, r) {
   return manque;
 }
 
-module.exports = { mentionsManquantes, categorieDeduite, clientPro, regler, enRetard, estFigee, partDe, resteApres, jour, numeroter, pdf, arrondi };
+module.exports = { daterAEnvoi, mentionsManquantes, categorieDeduite, clientPro, regler, enRetard, estFigee, partDe, resteApres, jour, numeroter, pdf, arrondi };

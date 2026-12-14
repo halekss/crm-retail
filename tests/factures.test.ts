@@ -79,17 +79,39 @@ describe("factures", () => {
     expect((await banc.admin.collection("factures").getOne(id)).montant_ht).toBe(1400);
   });
 
-  it("l'avoir reprend les montants en négatif et annule la facture d'origine", async () => {
+  it("l'avoir reprend les montants en négatif ; la facture d'origine n'est annulée qu'à l'envoi de l'avoir", async () => {
     const d = await devisValide(null);
     const { id } = await post(`/api/admin/devis/${d.id}/facturer`, { type: "Solde" });
     await expect(post(`/api/admin/factures/${id}/avoir`)).rejects.toMatchObject({ status: 400 }); // brouillon : on supprime
     await post(`/api/admin/factures/${id}/envoyer`);
-    await banc.admin.collection("factures").update(id, { statut: "Envoyée", envoi_demande: false });
+    const statut = async () => (await banc.admin.collection("factures").getOne(id)).statut;
+
+    // Avoir supprimé avant envoi : la facture reste due.
+    const { id: abandon } = await post(`/api/admin/factures/${id}/avoir`);
+    expect(await statut()).toBe("Envoyée");
+    await pb.collection("factures").delete(abandon);
+    expect(await statut()).toBe("Envoyée");
+
     const { id: avoirId } = await post(`/api/admin/factures/${id}/avoir`);
     expect(await banc.admin.collection("factures").getOne(avoirId)).toMatchObject({ type: "Avoir", statut: "Brouillon", montant_ttc: -1800, id_facture_origine: id });
-    expect((await banc.admin.collection("factures").getOne(id)).statut).toBe("Annulée");
+    await expect(post(`/api/admin/factures/${id}/avoir`)).rejects.toMatchObject({ status: 400 }); // un seul avoir en préparation
+    expect(await statut()).toBe("Envoyée");
+    await post(`/api/admin/factures/${avoirId}/envoyer`);
+    expect(await statut()).toBe("Annulée");
+    expect((await banc.admin.collection("factures").getOne(avoirId)).reference).toMatch(/^F-/);
     // Le devis peut être refacturé une fois la facture annulée.
     await post(`/api/admin/devis/${d.id}/facturer`, { type: "Solde" });
+  });
+
+  it("date et échéance fixées à l'envoi, délai du brouillon conservé : les numéros suivent l'ordre des dates", async () => {
+    const d = await devisValide(null);
+    const { id } = await post(`/api/admin/devis/${d.id}/facturer`, { type: "Solde" });
+    await pb.collection("factures").update(id, { date_facture: "2026-01-10 00:00:00.000Z", date_echeance: "2026-01-25 00:00:00.000Z" }); // 15 jours
+    await post(`/api/admin/factures/${id}/envoyer`);
+    const f = await banc.admin.collection("factures").getOne(id);
+    const jour = (n: number) => new Date(Date.now() + 3600 * 1000 + n * 86400 * 1000).toISOString().slice(0, 10);
+    expect(f.date_facture.slice(0, 10)).toBe(jour(0));
+    expect(f.date_echeance.slice(0, 10)).toBe(jour(15));
   });
 });
 

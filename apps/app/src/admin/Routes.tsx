@@ -133,6 +133,15 @@ function FacturerDevis({ r }: { r: Record<string, any> }) {
 }
 
 function ActionsFacture({ r, recharger }: { r: Record<string, any>; recharger: () => void }) {
+  const naviguer = useNavigate();
+  const preparerAvoir = async () => {
+    try {
+      const { id } = await pb.send(`/api/admin/factures/${r.id}/avoir`, { method: "POST", body: {} });
+      toast.success("Avoir créé en brouillon : la facture sera annulée quand vous l’enverrez.");
+      naviguer(`/admin/factures/${id}`);
+    }
+    catch (e) { toast.error(messageErreur(e)); }
+  };
   const action = async (chemin: string, message?: string, body?: object) => {
     try {
       const rep = await pb.send(`/api/admin/factures/${r.id}/${chemin}`, { method: "POST", body: body ?? {} });
@@ -145,7 +154,7 @@ function ActionsFacture({ r, recharger }: { r: Record<string, any>; recharger: (
     return (
       <div className="flex flex-wrap items-center gap-3 rounded-md border border-citron/40 bg-citron/[.06] px-4 py-3">
         <p className="mr-auto">Relue et prête ? Elle reçoit son numéro, le PDF part au client par e-mail, puis il est enregistré sur cette fiche.</p>
-        <Bouton ton="plein" onClick={() => confirm(`Envoyer ${nom} au client ?`) && action("envoyer", "Facture envoyée au client.")}><Send aria-hidden="true" /> Valider et envoyer</Bouton>
+        <Bouton ton="plein" onClick={() => confirm(r.type === "Avoir" ? `Envoyer ${nom} au client ? La facture d’origine sera annulée.` : `Envoyer ${nom} au client ?`) && action("envoyer", r.type === "Avoir" ? "Avoir envoyé : la facture d’origine est annulée." : "Facture envoyée au client.")}><Send aria-hidden="true" /> Valider et envoyer</Bouton>
       </div>
     );
   }
@@ -155,7 +164,7 @@ function ActionsFacture({ r, recharger }: { r: Record<string, any>; recharger: (
       {r.type !== "Avoir" && <Paiements key={`${r.statut}-${r.montant_regle}`} collection="factures" r={r} action={action} recharger={recharger} />}
       {r.statut === "Annulée" && <p className="text-sm text-texte-3">Annulée par un avoir.</p>}
       {["Envoyée", "Payée"].includes(r.statut) && r.type !== "Avoir" && (
-        <div><Bouton onClick={() => confirm(`Annuler ${nom} par un avoir ? L’avoir est créé en brouillon, à envoyer ensuite.`) && action("avoir", "Avoir créé en brouillon.")}><Undo2 aria-hidden="true" /> Annuler par un avoir</Bouton></div>
+        <div><Bouton onClick={() => confirm(`Annuler ${nom} par un avoir ? L’avoir est créé en brouillon ; la facture est annulée quand vous l’envoyez.`) && preparerAvoir()}><Undo2 aria-hidden="true" /> Annuler par un avoir</Bouton></div>
       )}
     </div>
   );

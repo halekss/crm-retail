@@ -1,4 +1,4 @@
-// Calculs de la page Chiffres (spec : docs/specs/chiffres.md). Fonctions pures : aucun appel réseau.
+// Calculs des pages Chiffres et Tableau de bord. Fonctions pures : aucun appel réseau.
 // Une période est un texte « AAAA-MM » (un mois) ou « AAAA » (une année) : on compare le début de la date PocketBase
 // (« 2026-03-15 10:00:00.000Z »). Aucun arrondi ici : on arrondit au centime à l'affichage seulement.
 
@@ -7,7 +7,14 @@ export interface Facture {
   type: string; // Facture | Acompte | Solde | Avoir
   statut: string; // Brouillon | Envoyée | Payée | Annulée
   montant_ht: number;
-  date_paiement?: string;
+  montant_ttc: number;
+}
+
+/** Paiement reçu (collection paiements), avec sa facture en `expand.id_facture`. `montant` est TTC. */
+export interface Paiement {
+  date: string;
+  montant: number;
+  expand?: { id_facture?: Facture };
 }
 
 /** Achat, champs utiles seulement. `id_categorie` vide = sans catégorie. */
@@ -50,13 +57,25 @@ export const SEUIL_APPROCHE = 0.8;
 const somme = (l: number[]) => l.reduce((a, b) => a + (b || 0), 0);
 const dans = (date: string | undefined, periode: string) => !!date && date.startsWith(periode);
 
-/** Règle 1 : factures (directes, acomptes, soldes) payées dont `date_paiement` est dans la période (avoirs et annulées exclus). */
-export function recettes<F extends Facture>(factures: F[], periode: string): F[] {
-  return factures.filter((f) => f.type !== "Avoir" && f.statut === "Payée" && dans(f.date_paiement, periode));
+/**
+ * Règle 1 : paiements de factures (directes, acomptes, soldes) reçus dans la période, à leur date : un règlement en
+ * plusieurs fois compte dans chaque mois où il est encaissé. Paiements d'achats, avoirs et factures annulées exclus.
+ */
+export function recettes<P extends Paiement>(paiements: P[], periode: string): P[] {
+  return paiements.filter((p) => {
+    const f = p.expand?.id_facture;
+    return !!f && f.type !== "Avoir" && f.statut !== "Annulée" && dans(p.date, periode);
+  });
+}
+
+/** Part HT d'un paiement TTC, au prorata de sa facture. */
+export function htEncaisse(p: Paiement): number {
+  const f = p.expand?.id_facture;
+  return f && f.montant_ttc ? (p.montant * f.montant_ht) / f.montant_ttc : 0;
 }
 
 /** Règle 2 : CA encaissé HT de la période. */
-export const caEncaisse = (factures: Facture[], periode: string) => somme(recettes(factures, periode).map((f) => f.montant_ht));
+export const caEncaisse = (paiements: Paiement[], periode: string) => somme(recettes(paiements, periode).map(htEncaisse));
 
 /** Règle 3 : dépenses de la période (TTC, et HT pour le résultat). */
 export function depenses(achats: Achat[], periode: string): Depenses {
@@ -65,8 +84,8 @@ export function depenses(achats: Achat[], periode: string): Depenses {
 }
 
 /** Règle 4 : résultat = CA encaissé − dépenses HT. */
-export function resultat(factures: Facture[], achats: Achat[], periode: string): Resultat {
-  const ca = caEncaisse(factures, periode);
+export function resultat(paiements: Paiement[], achats: Achat[], periode: string): Resultat {
+  const ca = caEncaisse(paiements, periode);
   const d = depenses(achats, periode);
   return { ca, depensesHt: d.ht, depensesTtc: d.ttc, resultat: ca - d.ht };
 }
@@ -95,10 +114,10 @@ export function seuilMicro(caAnnee: number, activite: string): Seuil<NiveauAlert
 }
 
 /** Règle 7 : 12 mois (janvier à décembre) de l'année : CA encaissé HT et dépenses TTC. */
-export function serieMensuelle(factures: Facture[], achats: Achat[], annee: number): MoisSerie[] {
+export function serieMensuelle(paiements: Paiement[], achats: Achat[], annee: number): MoisSerie[] {
   return Array.from({ length: 12 }, (_, i) => {
     const mois = `${annee}-${String(i + 1).padStart(2, "0")}`;
-    return { mois, ca: caEncaisse(factures, mois), depensesTtc: depenses(achats, mois).ttc };
+    return { mois, ca: caEncaisse(paiements, mois), depensesTtc: depenses(achats, mois).ttc };
   });
 }
 

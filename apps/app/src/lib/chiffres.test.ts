@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
-  type Achat, type Facture, caEncaisse, cotisation, depenses, depensesParCategorie, recettes, resultat, serieMensuelle, seuilMicro, seuilTva,
+  type Achat, type Paiement, caEncaisse, cotisation, depenses, depensesParCategorie, recettes, resultat, serieMensuelle, seuilMicro, seuilTva,
 } from "./chiffres";
 
-const f = (type: string, statut: string, ht: number, date?: string): Facture => ({ type, statut, montant_ht: ht, date_paiement: date });
+// Paiement de `ttc` € le `date`, sur une facture HT = TTC / 1,2 (sauf montants donnés).
+const f = (type: string, statut: string, ht: number, date = "", factureHt = ht): Paiement =>
+  ({ date, montant: ht * 1.2, expand: { id_facture: { type, statut, montant_ht: factureHt, montant_ttc: factureHt * 1.2 } } });
 const a = (date: string, ht: number, ttc: number, cat?: string): Achat => ({ date_achat: date, montant_ht: ht, montant_ttc: ttc, id_categorie: cat });
 
 const factures = [
@@ -16,12 +18,23 @@ const factures = [
 ];
 
 describe("règle 1 et 2 : recettes et CA encaissé", () => {
-  it("compte Acompte/Solde payés, par date de paiement", () => {
+  it("compte les paiements des factures, acomptes et soldes, à leur date", () => {
     expect(recettes(factures, "2026-03")).toHaveLength(2);
     expect(caEncaisse(factures, "2026-03")).toBe(350);
   });
-  it("ignore avoir, annulée et facture sans date de paiement", () => {
+  it("ignore avoir, annulée et paiement sans date", () => {
     expect(caEncaisse(factures, "2026")).toBe(390);
+  });
+  it("paiement partiel : HT au prorata, chaque part dans son mois (facture de 1 000 € HT réglée 40 % / 60 %)", () => {
+    const l = [f("Facture", "Payée", 400, "2026-11-20 10:00:00.000Z", 1000), f("Facture", "Payée", 600, "2026-12-05 10:00:00.000Z", 1000)];
+    expect(caEncaisse(l, "2026-11")).toBeCloseTo(400);
+    expect(caEncaisse(l, "2026-12")).toBeCloseTo(600);
+  });
+  it("facture encore « Envoyée » avec un acompte reçu : l'acompte compte", () => {
+    expect(caEncaisse([f("Facture", "Envoyée", 300, "2026-05-02 10:00:00.000Z", 1000)], "2026-05")).toBeCloseTo(300);
+  });
+  it("paiement d'un achat (sans facture) ignoré", () => {
+    expect(caEncaisse([{ date: "2026-05-02 10:00:00.000Z", montant: 50 }], "2026")).toBe(0);
   });
   it("mois sans données = 0", () => expect(caEncaisse(factures, "2026-07")).toBe(0));
   it("l'année change à la date de paiement", () => {
